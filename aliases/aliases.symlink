@@ -134,7 +134,8 @@ secrets() {
 #
 # opencode has no OS sandbox, so it refuses to run on macOS, where
 # agents are confined to the directory they start in.
-_no_sandbox_on_mac () {
+# No leading underscore: Claude Code's Bash-tool snapshot drops _functions.
+no_sandbox_on_mac () {
     if [ "$(uname -s)" = Darwin ]; then
         echo "$1: not supported on macOS -- it has no sandbox to confine writes to the working directory. Use claude or codex." >&2
         return 1
@@ -154,7 +155,7 @@ codex() {
 # opencode.jsonc reads {env:OR_OPENCODE_API_KEY}. Subshell body, so the key
 # reaches this process only.
 opencode() (
-    _no_sandbox_on_mac opencode || return 1
+    no_sandbox_on_mac opencode || return 1
     secrets opencode
     AI_AGENT=opencode command opencode "$@"
 )
@@ -166,19 +167,44 @@ opencode() (
 #   threads per session on a 48-CPU login slice, ~16 when pinned to 4. CSCS caps
 #   a user at TasksMax=1000 threads+processes per login node; past it thread and
 #   fork creation fail and sessions crash. Children (tool shells, login-node
-#   python) inherit the CPUs; SLURM jobs rebind. Sessions pick independently, so
-#   their CPU sets can overlap. Needs taskset and /proc (not macOS).
+#   python) inherit the CPUs; SLURM jobs rebind. CPUs are the least used by this
+#   user's running claude processes on the node (random among ties), so
+#   concurrent sessions get disjoint sets while CPUs last. If taskset rejects the
+#   set, claude starts unpinned. Needs taskset and /proc (not macOS).
 # - CLAUDE_TMPDIR_BASE: exported as CLAUDE_CODE_TMPDIR when it can be made a 0700
 #   dir; created here, not at shell startup, so a stalled filesystem cannot hang
 #   logins. Falls back to Claude's default /tmp otherwise.
 # No leading underscore: Claude Code's Bash-tool shell snapshot drops _functions,
 # and claude/claude-work must keep working inside a session.
+# Print $1 CPUs of this shell's affinity set, least used first by the affinity
+# sets of this user's running claude processes, ties broken at random.
+claude_pick_cpus() {
+    local pid
+    {
+        printf 'A %s\n' "$(grep Cpus_allowed_list /proc/self/status | cut -f2)"
+        for pid in $(pgrep -u "$(id -u)" -x claude); do
+            grep Cpus_allowed_list "/proc/$pid/status" 2>/dev/null | cut -f2 | sed 's/^/U /'
+        done
+    } | awk -v seed="$RANDOM" '
+        function expand(list, arr,   n, i, p, r, j, e) {
+            n = split(list, p, ",")
+            for (i = 1; i <= n; i++) {
+                split(p[i], r, "-"); e = (r[2] == "" ? r[1] : r[2])
+                for (j = r[1] + 0; j <= e + 0; j++) arr[j]++
+            }
+        }
+        BEGIN { srand(seed) }
+        $1 == "A" { expand($2, allowed) }
+        $1 == "U" { expand($2, used) }
+        END { for (c in allowed) printf "%d %.9f %d\n", used[c], rand(), c }' |
+        sort -k1,1n -k2,2n | head -n "$1" | cut -d' ' -f3 | paste -sd, -
+}
+
 claude_launch() {
     local n=${CLAUDE_NCPU:-0} cpus= tmp=${CLAUDE_TMPDIR_BASE:-}
     if [ "$n" -gt 0 ] 2>/dev/null && command -v taskset >/dev/null && [ -r /proc/self/status ]; then
-        cpus=$(grep Cpus_allowed_list /proc/self/status | cut -f2 | tr ',' '\n' |
-            awk -F- '{e=($2==""?$1:$2); for(i=$1;i<=e;i++) print i}' |
-            shuf -n "$n" | paste -sd,)
+        cpus=$(claude_pick_cpus "$n")
+        command taskset -c "$cpus" true 2>/dev/null || cpus=
     fi
     local -a pre=()
     if [ -n "$tmp" ] && mkdir -p "$tmp" 2>/dev/null && chmod 700 "$tmp" 2>/dev/null; then
