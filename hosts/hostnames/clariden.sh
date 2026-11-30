@@ -34,6 +34,14 @@ CODEX_NO_DAEMON=1
 # session grows to ~64 threads on the 48-CPU login slice. 10 sessions x 4 = 40 CPUs.
 CLAUDE_NCPU=4
 
+# Claude Code temp dir (task outputs, shell cwd files, scratchpads) on iopsstor
+# instead of node-local /tmp: CSCS's daily cscs-shared-cleanup deletes /tmp files
+# untouched for >1 day, which loses background-task outputs of long sessions, and
+# /tmp is tmpfs charged against the per-user memory cgroup. iopsstor's purge is
+# 14 days. Per cluster, since clariden and daint share $SCRATCH; Claude wants 0700.
+export CLAUDE_CODE_TMPDIR="${SCRATCH:-/iopsstor/scratch/cscs/$USER}/tmp/claude/${CLUSTER_NAME:-$(hostname -s | sed -E 's/-?ln[0-9]+$//')}"
+[ -d "$CLAUDE_CODE_TMPDIR" ] || { mkdir -p "$CLAUDE_CODE_TMPDIR" && chmod 700 "$CLAUDE_CODE_TMPDIR"; }
+
 # Per-host codex SQLite DBs. They run in WAL mode, whose -shm index is mmap'd and
 # not coherent across NFS clients, so a second host opening the shared
 # ~/.codex/state_5.sqlite fails with SQLITE_PROTOCOL ("locking protocol").
