@@ -29,6 +29,11 @@ fi
 # both clusters, so switching nodes leaves it stale and codex refuses to start.
 CODEX_NO_DAEMON=1
 
+# Pin each Claude Code session to 4 CPUs (see _claude_run in aliases/aliases.symlink):
+# CSCS caps a user at 1000 threads+processes per login node, and an unpinned
+# session grows to ~64 threads on the 48-CPU login slice. 10 sessions x 4 = 40 CPUs.
+CLAUDE_NCPU=4
+
 # Per-host codex SQLite DBs. They run in WAL mode, whose -shm index is mmap'd and
 # not coherent across NFS clients, so a second host opening the shared
 # ~/.codex/state_5.sqlite fails with SQLITE_PROTOCOL ("locking protocol").
