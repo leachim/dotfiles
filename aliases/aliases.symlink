@@ -171,13 +171,17 @@ opencode() (
 #   user's running claude processes on the node (random among ties), so
 #   concurrent sessions get disjoint sets while CPUs last. If taskset rejects the
 #   set, claude starts unpinned. Needs taskset and /proc (not macOS).
-# - CLAUDE_TMPDIR_BASE: exported as CLAUDE_CODE_TMPDIR when it can be made a 0700
-#   dir; created here, not at shell startup, so a stalled filesystem cannot hang
-#   logins. Falls back to Claude's default /tmp otherwise.
+# - CLAUDE_TMPDIR_BASE: passed as CLAUDE_CODE_TMPDIR when it can be made a 0700
+#   dir within 3 s; created here, not at shell startup, and by a detached
+#   process, so a stalled filesystem can hang neither logins nor this launch.
+#   Falls back to Claude's default /tmp otherwise.
+# Both are exported so a claude started from a Claude Code Bash tool (whose
+# snapshot carries only functions, aliases and the environment) gets them too.
 # No leading underscore: Claude Code's Bash-tool shell snapshot drops _functions,
 # and claude/claude-work must keep working inside a session.
 # Print $1 CPUs of this shell's affinity set, least used first by the affinity
-# sets of this user's running claude processes, ties broken at random.
+# sets of this user's running claude processes, ties broken at random from seed
+# $2 (pass $RANDOM from the caller: zsh repeats $RANDOM inside $(...)).
 claude_pick_cpus() {
     local pid
     {
@@ -185,7 +189,7 @@ claude_pick_cpus() {
         for pid in $(pgrep -u "$(id -u)" -x claude); do
             grep Cpus_allowed_list "/proc/$pid/status" 2>/dev/null | cut -f2 | sed 's/^/U /'
         done
-    } | awk -v seed="$RANDOM" '
+    } | awk -v seed="$2" '
         function expand(list, arr,   n, i, p, r, j, e) {
             n = split(list, p, ",")
             for (i = 1; i <= n; i++) {
@@ -201,14 +205,19 @@ claude_pick_cpus() {
 }
 
 claude_launch() {
-    local n=${CLAUDE_NCPU:-0} cpus= tmp=${CLAUDE_TMPDIR_BASE:-}
+    local n=${CLAUDE_NCPU:-0} cpus= tmp=${CLAUDE_TMPDIR_BASE:-} seed=$RANDOM flag i=0
     if [ "$n" -gt 0 ] 2>/dev/null && command -v taskset >/dev/null && [ -r /proc/self/status ]; then
-        cpus=$(claude_pick_cpus "$n")
+        cpus=$(claude_pick_cpus "$n" "$seed")
         command taskset -c "$cpus" true 2>/dev/null || cpus=
     fi
     local -a pre=()
-    if [ -n "$tmp" ] && mkdir -p "$tmp" 2>/dev/null && chmod 700 "$tmp" 2>/dev/null; then
-        pre=(env CLAUDE_CODE_TMPDIR="$tmp")
+    if [ -n "$tmp" ] && flag=$(command mktemp 2>/dev/null); then
+        # Double fork: no job-control noise, and a hung mkdir is left behind.
+        ( { command mkdir -p "$tmp" && command chmod 700 "$tmp" && echo ok >"$flag"; } \
+            >/dev/null 2>&1 & )
+        while [ ! -s "$flag" ] && [ "$i" -lt 30 ]; do command sleep 0.1; i=$((i + 1)); done
+        [ -s "$flag" ] && pre=(env CLAUDE_CODE_TMPDIR="$tmp")
+        command rm -f "$flag"
     fi
     [ -n "$cpus" ] && pre+=(taskset -c "$cpus")
     command "${pre[@]}" claude "$@"
@@ -310,19 +319,19 @@ EOF
 
     # -u: drop a custom picker entry inherited from a claude/claude-work session;
     # its Anthropic model ID would be sent to OpenRouter.
-    exec env \
-    -u ANTHROPIC_CUSTOM_MODEL_OPTION \
-    -u ANTHROPIC_CUSTOM_MODEL_OPTION_NAME \
-    -u ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION \
-    ANTHROPIC_BASE_URL="https://gateway.ai.cloudflare.com/v1/$CF_ACCOUNT_ID/$CF_GATEWAY_NAME/openrouter" \
-    ANTHROPIC_AUTH_TOKEN="$OR_API_KEY" \
-    ANTHROPIC_CUSTOM_HEADERS="cf-aig-authorization: Bearer $CF_TOKEN" \
-    ANTHROPIC_MODEL="$model" \
-    ANTHROPIC_DEFAULT_OPUS_MODEL="$model" \
-    ANTHROPIC_DEFAULT_SONNET_MODEL="$model" \
-    ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-deepseek/deepseek-v4-flash}" \
-    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
-    claude "$@"
+    # Subshell body, so unset/export stay local; claude_launch adds the per-host
+    # CPU pinning and temp dir.
+    unset ANTHROPIC_CUSTOM_MODEL_OPTION ANTHROPIC_CUSTOM_MODEL_OPTION_NAME \
+        ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION
+    export ANTHROPIC_BASE_URL="https://gateway.ai.cloudflare.com/v1/$CF_ACCOUNT_ID/$CF_GATEWAY_NAME/openrouter" \
+        ANTHROPIC_AUTH_TOKEN="$OR_API_KEY" \
+        ANTHROPIC_CUSTOM_HEADERS="cf-aig-authorization: Bearer $CF_TOKEN" \
+        ANTHROPIC_MODEL="$model" \
+        ANTHROPIC_DEFAULT_OPUS_MODEL="$model" \
+        ANTHROPIC_DEFAULT_SONNET_MODEL="$model" \
+        ANTHROPIC_DEFAULT_HAIKU_MODEL="${ANTHROPIC_DEFAULT_HAIKU_MODEL:-deepseek/deepseek-v4-flash}" \
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    claude_launch "$@"
 )
 
 

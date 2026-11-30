@@ -36,8 +36,9 @@ CODEX_NO_DAEMON=1
 #   daily cscs-shared-cleanup deletes /tmp files untouched for >1 day, losing
 #   background-task outputs of long sessions, and /tmp is tmpfs charged to the
 #   user memory cgroup. iopsstor purges at 14 days. Per cluster: shared $SCRATCH.
-CLAUDE_NCPU=4
-CLAUDE_TMPDIR_BASE="${SCRATCH:-/iopsstor/scratch/cscs/$USER}/tmp/claude/$CLUSTER_NAME"
+# Exported so a claude started from a Claude Code Bash tool sees them too.
+export CLAUDE_NCPU=4
+export CLAUDE_TMPDIR_BASE="${SCRATCH:-/iopsstor/scratch/cscs/$USER}/tmp/claude/$CLUSTER_NAME"
 
 # Per-host codex SQLite DBs. They run in WAL mode, whose -shm index is mmap'd and
 # not coherent across NFS clients, so a second host opening the shared
