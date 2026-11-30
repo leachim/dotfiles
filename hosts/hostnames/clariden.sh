@@ -29,18 +29,15 @@ fi
 # both clusters, so switching nodes leaves it stale and codex refuses to start.
 CODEX_NO_DAEMON=1
 
-# Pin each Claude Code session to 4 CPUs (see _claude_run in aliases/aliases.symlink):
-# CSCS caps a user at 1000 threads+processes per login node, and an unpinned
-# session grows to ~64 threads on the 48-CPU login slice. 10 sessions x 4 = 40 CPUs.
+# Claude Code launch tweaks, applied by claude_launch in aliases/aliases.symlink:
+# - 4 CPUs per session: CSCS caps a user at 1000 threads+processes per login
+#   node, and an unpinned session grows to ~64 threads on the 48-CPU login slice.
+# - temp dir (task outputs, scratchpads) on iopsstor, not node-local /tmp: CSCS's
+#   daily cscs-shared-cleanup deletes /tmp files untouched for >1 day, losing
+#   background-task outputs of long sessions, and /tmp is tmpfs charged to the
+#   user memory cgroup. iopsstor purges at 14 days. Per cluster: shared $SCRATCH.
 CLAUDE_NCPU=4
-
-# Claude Code temp dir (task outputs, shell cwd files, scratchpads) on iopsstor
-# instead of node-local /tmp: CSCS's daily cscs-shared-cleanup deletes /tmp files
-# untouched for >1 day, which loses background-task outputs of long sessions, and
-# /tmp is tmpfs charged against the per-user memory cgroup. iopsstor's purge is
-# 14 days. Per cluster, since clariden and daint share $SCRATCH; Claude wants 0700.
-export CLAUDE_CODE_TMPDIR="${SCRATCH:-/iopsstor/scratch/cscs/$USER}/tmp/claude/${CLUSTER_NAME:-$(hostname -s | sed -E 's/-?ln[0-9]+$//')}"
-[ -d "$CLAUDE_CODE_TMPDIR" ] || { mkdir -p "$CLAUDE_CODE_TMPDIR" && chmod 700 "$CLAUDE_CODE_TMPDIR"; }
+CLAUDE_TMPDIR_BASE="${SCRATCH:-/iopsstor/scratch/cscs/$USER}/tmp/claude/$CLUSTER_NAME"
 
 # Per-host codex SQLite DBs. They run in WAL mode, whose -shm index is mmap'd and
 # not coherent across NFS clients, so a second host opening the shared

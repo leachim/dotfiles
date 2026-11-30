@@ -159,26 +159,33 @@ opencode() (
     AI_AGENT=opencode command opencode "$@"
 )
 
-# Launch Claude Code pinned to CLAUDE_NCPU random CPUs of the
-# current affinity set. Bun sizes its worker pool (and JSC its GC helpers) to the
-# visible CPUs: ~64 threads per session on a 48-core Clariden login slice, ~16
-# when pinned to 4. CSCS caps each user at TasksMax=1000 threads+processes per
-# login node; past it thread/fork creation fails and sessions crash. Children
-# (tool shells, login-node python) inherit the 4 CPUs; SLURM jobs rebind.
-# CLAUDE_NCPU is set in hosts/hostnames/clariden.sh (Clariden and Daint); unset
-# or 0 elsewhere, and without taskset or /proc (macOS), this runs claude unpinned.
-_claude_run() {
-    local n=${CLAUDE_NCPU:-0} cpus=
+# Launch Claude Code with per-host tweaks (both set in hosts/hostnames/clariden.sh
+# for Clariden and Daint; unset elsewhere, so claude runs plain):
+# - CLAUDE_NCPU: pin to that many random CPUs of the current affinity set. Bun
+#   sizes its worker pool (and JSC its GC helpers) to the visible CPUs: ~64
+#   threads per session on a 48-CPU login slice, ~16 when pinned to 4. CSCS caps
+#   a user at TasksMax=1000 threads+processes per login node; past it thread and
+#   fork creation fail and sessions crash. Children (tool shells, login-node
+#   python) inherit the CPUs; SLURM jobs rebind. Sessions pick independently, so
+#   their CPU sets can overlap. Needs taskset and /proc (not macOS).
+# - CLAUDE_TMPDIR_BASE: exported as CLAUDE_CODE_TMPDIR when it can be made a 0700
+#   dir; created here, not at shell startup, so a stalled filesystem cannot hang
+#   logins. Falls back to Claude's default /tmp otherwise.
+# No leading underscore: Claude Code's Bash-tool shell snapshot drops _functions,
+# and claude/claude-work must keep working inside a session.
+claude_launch() {
+    local n=${CLAUDE_NCPU:-0} cpus= tmp=${CLAUDE_TMPDIR_BASE:-}
     if [ "$n" -gt 0 ] 2>/dev/null && command -v taskset >/dev/null && [ -r /proc/self/status ]; then
         cpus=$(grep Cpus_allowed_list /proc/self/status | cut -f2 | tr ',' '\n' |
             awk -F- '{e=($2==""?$1:$2); for(i=$1;i<=e;i++) print i}' |
             shuf -n "$n" | paste -sd,)
     fi
-    if [ -n "$cpus" ]; then
-        command taskset -c "$cpus" claude "$@"
-    else
-        command claude "$@"
+    local -a pre=()
+    if [ -n "$tmp" ] && mkdir -p "$tmp" 2>/dev/null && chmod 700 "$tmp" 2>/dev/null; then
+        pre=(env CLAUDE_CODE_TMPDIR="$tmp")
     fi
+    [ -n "$cpus" ] && pre+=(taskset -c "$cpus")
+    command "${pre[@]}" claude "$@"
 }
 
 # Claude Code on the personal subscription. Its /model picker leaves Fable 5.2
@@ -193,8 +200,8 @@ claude() {
             ANTHROPIC_CUSTOM_MODEL_OPTION="claude-fable-5-2" \
             ANTHROPIC_CUSTOM_MODEL_OPTION_NAME="Fable 5.2" \
             ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION="Fable 5.2 (not listed for the personal account by default)" \
-                _claude_run "$@" ;;
-        *)  _claude_run "$@" ;;
+                claude_launch "$@" ;;
+        *)  claude_launch "$@" ;;
     esac
 }
 
@@ -211,7 +218,7 @@ claude-work() {
     ANTHROPIC_CUSTOM_MODEL_OPTION="claude-mythos-5-2" \
     ANTHROPIC_CUSTOM_MODEL_OPTION_NAME="Mythos 5.2" \
     ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION="Mythos 5.2 (not listed for the work org by default)" \
-        _claude_run "$@"
+        claude_launch "$@"
 }
 alias cclaude="claude-work"
 
