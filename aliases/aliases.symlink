@@ -257,6 +257,15 @@ claude-work() {
 }
 alias cclaude="claude-work"
 
+# Claude Code on the personal subscription, whatever CLAUDE_CONFIG_DIR is inherited
+# (e.g. from a claude-work session). Unsets it rather than pointing it at
+# ~/.claude: with the variable set, Claude Code keys its keychain entry and
+# .claude.json to the dir, so the existing personal login would not be found.
+claude-personal() (
+    unset CLAUDE_CONFIG_DIR
+    claude "$@"
+)
+
 # Run Claude Code against OpenRouter via Cloudflare AI Gateway. Default model: DeepSeek V4 Pro.
 # Keys come from ~/.secrets/openrouter and ~/.secrets/cloudflare. Subshell body,
 # so they reach this process only.
