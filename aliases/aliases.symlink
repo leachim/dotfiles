@@ -36,6 +36,9 @@ fi
 
 alias ma-tmux="tmux -CC new -A -s mac"
 alias dns-flush="sudo killall -HUP mDNSResponder"
+if [ "$(uname -s)" = Darwin ]; then
+    alias skim="open -a Skim"
+fi
 alias hc="history -c"
 
 ## Shortcuts
