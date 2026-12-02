@@ -23,10 +23,9 @@ backup_codex_item () {
 
 # One config per platform: macOS keeps the sandbox profile in the root-owned
 # requirements file installed below, Linux hosts carry it in config.linux.toml.
-if [ "$(uname -s)" = Darwin ]; then cfg=config.toml; else cfg=config.linux.toml; fi
-src="$DOTFILES_CODEX/$cfg"
-dst="$CODEX_DIR/config.toml"
-if [ -f "$src" ]; then
+link_codex_item () {
+    local src=$1 dst=$2
+    [ -f "$src" ] || return 0
     if [ -L "$dst" ]; then
         rm "$dst"
     elif [ -f "$dst" ]; then
@@ -34,7 +33,14 @@ if [ -f "$src" ]; then
     fi
     ln -s "$src" "$dst"
     echo "  Linked $src -> $dst"
-fi
+}
+
+if [ "$(uname -s)" = Darwin ]; then cfg=config.toml; else cfg=config.linux.toml; fi
+link_codex_item "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
+
+# Global instructions: the same file as Claude Code's and opencode's, so the
+# personality and safety rules cannot drift apart.
+link_codex_item "$HOME/.dotfiles/claude/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
 
 # Print the diff a sudo install applies: installed copy (or nothing) -> tracked copy
 show_install_diff () {

@@ -160,10 +160,10 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.
 
-Claude Code and opencode share one set of instructions. `claude/CLAUDE.md` is
-the single source, linked to `~/.claude/CLAUDE.md` and
+Claude Code, Codex and opencode share one set of instructions. `claude/CLAUDE.md`
+is the single source, linked to `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and
 `~/.config/opencode/AGENTS.md`, so the personality and safety rules cannot drift
-apart. Edit that one file to change both.
+apart. Edit that one file to change all three.
 
 Only config files are linked, never whole tool directories. `~/.codex` is ~945MB
 of installed packages, auth tokens and session history, so just `config.toml` is
