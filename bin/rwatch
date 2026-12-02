@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # rwatch — keep a local copy of a remote file, re-downloading whenever it changes.
 #
-#   rwatch [-e] [-n SECONDS] host:/path/to/file [local_dest]
+#   rwatch [-e] [-n SECONDS] [-g SECONDS] host:/path/to/file [local_dest]
 #
 #   -n SECONDS  poll interval (default 5)
+#   -g SECONDS  exit once the host has been unreachable this long (default 10);
+#               a drop takes about 6s more to be noticed
 #   -e          event-driven via inotifywait on the remote (instant, Linux only).
 #               Does NOT see writes made from other machines on NFS/Lustre/GPFS,
 #               e.g. a SLURM job writing to scratch — use polling for those.
@@ -11,16 +13,17 @@
 # SSH connections are multiplexed, so each poll reuses one authenticated session.
 set -uo pipefail
 
-interval=5 events=0
-while getopts "en:" opt; do
+interval=5 grace=10 events=0
+while getopts "en:g:" opt; do
   case $opt in
     e) events=1 ;;
     n) interval=$OPTARG ;;
-    *) sed -n '3,10p' "$0" >&2; exit 2 ;;
+    g) grace=$OPTARG ;;
+    *) sed -n '3,12p' "$0" >&2; exit 2 ;;
   esac
 done
 shift $((OPTIND - 1))
-src=${1:?usage: rwatch [-e] [-n SECONDS] host:/path/to/file [local_dest]}
+src=${1:?usage: rwatch [-e] [-n SECONDS] [-g SECONDS] host:/path/to/file [local_dest]}
 dest=${2:-.}
 [[ $src == *:* ]] || { echo "rwatch: source must be host:path" >&2; exit 2; }
 
@@ -30,7 +33,7 @@ name=$(basename "$rpath")
 [[ -d $dest ]] && local_file="$dest/$name" || local_file=$dest
 
 ssh_opts=(-o ControlMaster=auto -o "ControlPath=$HOME/.ssh/cm-%C" -o ControlPersist=10m
-          -o ServerAliveInterval=30)
+          -o ServerAliveInterval=2 -o ServerAliveCountMax=3 -o ConnectTimeout=5)
 rsync_ssh="ssh ${ssh_opts[*]}"
 
 fetch() {
@@ -39,6 +42,18 @@ fetch() {
   rsync -az -e "$rsync_ssh" "$src" "$dest" || return 1
   after=$(stat -f %m "$local_file" 2>/dev/null || echo none)
   [[ $before == "$after" ]] || echo "$(date +%T) updated $local_file"
+}
+
+# Return once the host answers again; exit if it stays unreachable for $grace seconds.
+await_host() {
+  local start=$SECONDS
+  until ssh "${ssh_opts[@]}" "$host" true 2>/dev/null; do
+    if (( SECONDS - start >= grace )); then
+      echo "$(date +%T) $host unreachable for ${grace}s, giving up" >&2
+      exit 1
+    fi
+    sleep 1
+  done
 }
 
 if (( events )); then
@@ -52,12 +67,12 @@ if (( events )); then
     ssh "${ssh_opts[@]}" "$host" \
       "inotifywait -m -q -e close_write,moved_to --format %f $(printf %q "$dir")" |
       while IFS= read -r f; do [[ $f == "$name" ]] && fetch; done
-    echo "$(date +%T) connection lost, retrying in ${interval}s" >&2
-    sleep "$interval"
+    echo "$(date +%T) connection lost, reconnecting" >&2
+    await_host
   done
 else
   while true; do
-    fetch || echo "$(date +%T) fetch failed, retrying" >&2
+    fetch || { echo "$(date +%T) fetch failed, retrying" >&2; await_host; }
     sleep "$interval"
   done
 fi
