@@ -205,6 +205,36 @@ update_pixi () {
   fi
 }
 
+# On the NFS home, deleting a file that some process still holds open leaves a
+# .nfsXXXX file in its place, so uv cannot remove an old install directory: the
+# upgrade fails half-way and leaves that minor version uninstalled. Move each
+# directory named in the error aside and install its minor version again.
+# Directories moved aside earlier are deleted once nothing holds them any more.
+uv_python_upgrade () {
+  local pydir log dir minor rc=0
+  pydir=$(uv python dir)
+  rm -rf "$pydir"/.stale-* 2>/dev/null || true
+  log=$(mktemp)
+  if uv python upgrade 2>&1 | tee "$log"; then
+    rm -f "$log"
+    return
+  fi
+  for dir in $(sed -n 's/.*failed to remove directory `\([^`]*\)`.*/\1/p' "$log" | sort -u); do
+    minor=$(basename "$dir" | sed -n 's/^[a-z]*-\([0-9]*\.[0-9]*\)\..*/\1/p')
+    if [ -d "$dir" ] && [ -n "$minor" ]; then
+      info "moving $dir aside (NFS leftovers), reinstalling Python $minor"
+      mv "$dir" "$pydir/.stale-$(basename "$dir")-$(date +%Y%m%d%H%M%S)"
+      uv python install "$minor"
+    else
+      rc=1
+    fi
+  done
+  # Any other failure, or no directory named at all, still fails the step
+  grep -q 'failed to remove directory' "$log" || rc=1
+  rm -f "$log"
+  return "$rc"
+}
+
 # uv, the Pythons it manages (latest patch of each installed minor version) and
 # its tools. self update only works for the standalone installer, which leaves
 # this receipt; a uv from brew or pip is updated by that instead.
@@ -223,7 +253,7 @@ update_uv () {
     uv self update
   fi
   info "uv python upgrade"
-  uv python upgrade
+  uv_python_upgrade
   info "uv tool upgrade --all"
   uv tool upgrade --all
   success "uv"
