@@ -59,9 +59,6 @@
         "~/.localrc",
         "~/.secrets/pushover",
         "~/.ssh/config"
-      ],
-      "allowWrite": [
-        "~/.ssh/config"
       ]
     }
   },
