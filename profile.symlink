@@ -33,18 +33,30 @@ export TMUX_TMPDIR="$HOME/.tmux_server/$CLUSTER_NAME"
 mkdir -p "$TMUX_TMPDIR"
 
 # One ssh-agent per node on remote hosts and clusters, shared by every
-# interactive shell and tmux pane there, so a key's passphrase is asked once
-# (with AddKeysToAgent yes in ~/.ssh/config) and held for 12 hours. The socket is
-# keyed on the host because $HOME may be shared across nodes. A live agent
-# socket, e.g. one forwarded from the laptop, is kept; macOS has launchd's.
+# interactive shell and tmux pane there: a key's passphrase is asked once (with
+# AddKeysToAgent yes in ~/.ssh/config) and the key is held for 12 hours. An
+# agent that answers on the inherited SSH_AUTH_SOCK (forwarded from the laptop,
+# or this node's) is kept. Otherwise the node's agent is at
+# ~/.ssh/agent.<host>.sock: keyed on the host because $HOME may be shared across
+# nodes, and not in $XDG_RUNTIME_DIR, which logind removes at logout while tmux
+# panes still use it and which Slurm passes to compute nodes that lack it. The
+# lock keeps shells that start together (a tmux restore) from starting an agent
+# each; ssh-agent must not inherit it, or every later start would wait on it.
+# macOS has launchd's agent.
 case $- in
     *i*)
-        if [ "$(uname -s)" != Darwin ] && [ ! -S "${SSH_AUTH_SOCK:-}" ]; then
-            export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.$(hostname -s).sock"
+        if [ "$(uname -s)" != Darwin ] && [ -d "$HOME/.ssh" ]; then
             ssh-add -l >/dev/null 2>&1
-            if [ $? -eq 2 ]; then    # 2: no agent listens on the socket
-                rm -f "$SSH_AUTH_SOCK"
-                ssh-agent -a "$SSH_AUTH_SOCK" -t 12h >/dev/null
+            if [ $? -eq 2 ]; then    # 2: no agent answers
+                export SSH_AUTH_SOCK="$HOME/.ssh/agent.$(hostname -s).sock"
+                (
+                    command -v flock >/dev/null 2>&1 && flock -w 5 9
+                    ssh-add -l >/dev/null 2>&1
+                    if [ $? -eq 2 ]; then
+                        rm -f "$SSH_AUTH_SOCK"
+                        ssh-agent -a "$SSH_AUTH_SOCK" -t 12h >/dev/null 9>&-
+                    fi
+                ) 9>"$SSH_AUTH_SOCK.lock"
             fi
         fi
         ;;
