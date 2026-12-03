@@ -52,6 +52,7 @@ screen_reader_detection_done = true
 "gpt-5.5" = 4
 "gpt-5.6-sol" = 2
 gpt-6-astra = 4
+"gpt-6.1-sol" = 1
 
 [desktop]
 followUpQueueMode = "steer"
@@ -81,3 +82,6 @@ enabled = true
 
 [plugins."template-creator@openai-primary-runtime"]
 enabled = true
+
+[projects."/Users/michaes/.dotfiles"]
+trust_level = "trusted"
