@@ -17,6 +17,8 @@ alias gmo='git commit'
 alias gm='git commit -m'
 alias gd='git diff'
 alias gdc='git diff --cached'
+alias diff-word='git diff --word-diff=color'
+alias dw='git diff --word-diff=color'
 alias gc='git checkout '
 alias gcm='git checkout main'
 alias gcd="git checkout devel"
