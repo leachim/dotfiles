@@ -181,3 +181,11 @@ screen, not "job done".
 - One sentence per line in LaTeX source (prose, captions, footnotes): start each sentence on a new line,
   never wrap a sentence across lines and never put two sentences on one line. Equations, environments and
   `% comments` keep their own lines.
+
+# Reading PDFs on compute clusters
+
+- The PDF reader needs `pdftoppm`, which the clusters do not have. To look at a page (figures, layout),
+  render it with Ghostscript and read the PNG:
+  `/usr/bin/gs -q -dNOPAUSE -dBATCH -sDEVICE=png16m -r110 -dFirstPage=N -dLastPage=N -sOutputFile=<scratch>/pN.png file.pdf`
+- Call `/usr/bin/gs` by its full path: `gs` is aliased to `git status` in my shell.
+- For text only, `pypdf` text extraction is enough. Do not install a renderer (PyMuPDF, poppler) for this.
