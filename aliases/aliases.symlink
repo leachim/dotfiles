@@ -241,6 +241,8 @@ claude() (
     ANTHROPIC_CUSTOM_MODEL_OPTION_DESCRIPTION="Fable 5.2 (not listed for the personal account by default)" \
         claude_launch "$@"
 )
+# unalias: shells that sourced the earlier alias would expand it in the definition.
+unalias claude-personal 2>/dev/null
 claude-personal() { claude "$@"; }
 
 # Claude Code on the work subscription. ~/.claude-work holds its config, so
@@ -304,14 +306,18 @@ claude_work_session_dir() {
 }
 
 # Whether a claude process is running in profile $1: Claude Code records each
-# session as sessions/<pid>.json, and a live pid counts while it is a claude,
-# or whenever ps cannot say (sandboxed shells may not run it).
+# session as sessions/<pid>.json, and a pid counts while it is a claude, or
+# whenever kill or ps cannot say: a sandboxed shell gets EPERM from kill -0 and
+# no ps for processes it did not start. Only "no such process" means gone.
 claude_work_profile_busy() {
     /usr/bin/find "$1/sessions" -mindepth 1 -maxdepth 1 -name '*.json' 2>/dev/null |
         while read -r f; do
             f=${f##*/}; f=${f%.json}
             case "$f" in '' | *[!0-9]*) continue ;; esac
-            command kill -0 "$f" 2>/dev/null || continue
+            if ! err=$(command kill -0 "$f" 2>&1); then
+                case "$err" in *"o such process"*) continue ;; esac
+                echo busy; continue
+            fi
             f=$(command ps -p "$f" -o command= 2>/dev/null) || { echo busy; continue; }
             case "$f" in *claude*) echo busy ;; esac
         done | grep -q busy
@@ -342,7 +348,7 @@ claude_work_link() {
         src=$(command realpath "$work/$item") && [ -n "$src" ] || continue
         dst="$1/$item"
         if [ -n "$busy" ] && { [ -e "$dst" ] || [ -L "$dst" ]; }; then
-            [ "$(command readlink "$dst")" = "$src" ] ||
+            [ "$(command realpath "$dst" 2>/dev/null)" = "$src" ] ||
                 echo "claude-work: $dst left as is while a claude runs in this profile; relaunch once it has ended" >&2
             continue
         elif [ -L "$dst" ]; then
@@ -354,11 +360,14 @@ claude_work_link() {
             case "$item" in
                 projects | plans | todos | file-history | shell-snapshots)
                     command rsync -a --ignore-existing "$dst/" "$src/" || continue ;;
+                *) echo "claude-work: dropped $dst, written by a launch that ran unlinked" >&2 ;;
             esac
             command rm -rf "$dst"
         elif [ -e "$dst" ]; then
             if [ "$item" = history.jsonl ]; then
                 command cat "$dst" >>"$src" || continue
+            else
+                echo "claude-work: dropped $dst, written by a launch that ran unlinked" >&2
             fi
             command rm -f "$dst"
         fi
