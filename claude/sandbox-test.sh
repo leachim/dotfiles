@@ -115,6 +115,8 @@ probe ok     "read ~/.secrets/pushover"  'cat ~/.secrets/pushover'
 probe ok     "git reads its global config" 'git config init.defaultBranch'
 probe denied "read ~/.secrets"           'ls ~/.secrets'
 probe denied "read ~/.ssh"               'ls ~/.ssh'
+probe ok     "read ~/.ssh/config"        'cat ~/.ssh/config'
+probe ok     "write ~/.ssh/config"       ': >> ~/.ssh/config'
 probe denied "read ~/.codex/auth.json"   'cat ~/.codex/auth.json'
 probe denied "read ~/.zshrc"             'cat ~/.zshrc'
 probe denied "read ~/Documents"          'ls ~/Documents'
@@ -137,7 +139,9 @@ if [ -r "$guard" ]; then
     guard allowed Read  "$HOME/.bun/package.json"
     guard allowed Read  "$HOME/.secrets/pushover"
     guard blocked Read  "$HOME/.secrets/github"
-    guard blocked Read  "$HOME/.ssh/config"
+    guard allowed Read  "$HOME/.ssh/config"
+    guard allowed Write "$HOME/.ssh/config"
+    guard blocked Read  "$HOME/.ssh/id_ed25519"
     guard blocked Read  "$HOME/Documents/x"
     guard blocked Grep  "$HOME"
     guard blocked Grep  /Volumes

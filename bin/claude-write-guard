@@ -8,8 +8,8 @@
 # name: renaming it blocks every file tool until the installer is re-run.
 #
 # Writes: allowed in the directory Claude was started in (and the current one,
-# which differs inside a worktree), the temp dirs, and this project's memory and
-# the plan files. Files that run code outside the sandbox (git hooks/config,
+# which differs inside a worktree), the temp dirs, this project's memory, the
+# plan files and the sandbox's allowWrite list. Files that run code outside the sandbox (git hooks/config,
 # Claude settings, IDE configs, shell rc files) are blocked even there.
 #
 # Reads: the sandbox's denyRead list from the installed managed settings is
@@ -133,6 +133,9 @@ resolve "$HOME"; home=$REPLY
 config_dir=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 memory="$config_dir/projects/${project//[^A-Za-z0-9]/-}"
 write_roots=("$project" "$cwd" "${TMPDIR:-/tmp}" /tmp "$memory" "$config_dir/plans")
+while IFS= read -r entry; do
+    [ -n "$entry" ] && write_roots+=("$entry")
+done <<< "$(managed_list allowWrite)"
 
 if [ "$mode" = write ]; then
     for p in "$lexical" "$target"; do
