@@ -181,6 +181,8 @@ screen, not "job done".
 - One sentence per line in LaTeX source (prose, captions, footnotes): start each sentence on a new line,
   never wrap a sentence across lines and never put two sentences on one line. Equations, environments and
   `% comments` keep their own lines.
+- Treat a colon or semicolon in prose like a sentence end: the clause after it starts on a new line.
+  This does not apply inside math, URLs, citation keys or `\ref` labels.
 
 # Reading PDFs on compute clusters
 
