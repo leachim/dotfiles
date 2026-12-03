@@ -32,6 +32,24 @@ export CLUSTER_NAME
 export TMUX_TMPDIR="$HOME/.tmux_server/$CLUSTER_NAME"
 mkdir -p "$TMUX_TMPDIR"
 
+# One ssh-agent per node on remote hosts and clusters, shared by every
+# interactive shell and tmux pane there, so a key's passphrase is asked once
+# (with AddKeysToAgent yes in ~/.ssh/config) and held for 12 hours. The socket is
+# keyed on the host because $HOME may be shared across nodes. A live agent
+# socket, e.g. one forwarded from the laptop, is kept; macOS has launchd's.
+case $- in
+    *i*)
+        if [ "$(uname -s)" != Darwin ] && [ ! -S "${SSH_AUTH_SOCK:-}" ]; then
+            export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-$HOME/.ssh}/ssh-agent.$(hostname -s).sock"
+            ssh-add -l >/dev/null 2>&1
+            if [ $? -eq 2 ]; then    # 2: no agent listens on the socket
+                rm -f "$SSH_AUTH_SOCK"
+                ssh-agent -a "$SSH_AUTH_SOCK" -t 12h >/dev/null
+            fi
+        fi
+        ;;
+esac
+
 [ -f ~/.aliases ] && source ~/.aliases
 
 [ -f ~/.gitaliases ] && source ~/.gitaliases
