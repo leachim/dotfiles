@@ -34,6 +34,7 @@ alias grv="git remote -v"
 alias gls='git ls-tree -r HEAD'
 
 alias gp="git push"
+alias gpp="git pull --rebase && git push"
 alias gac='git add -A && git commit -m'
 alias glog='git glog'
 alias gl='git pull --prune'
