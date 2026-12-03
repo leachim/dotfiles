@@ -303,16 +303,33 @@ claude_work_session_dir() {
         -type d -iregex ".*/$re" -print -quit 2>/dev/null
 }
 
+# Whether a claude process is running in profile $1: Claude Code records each
+# session as sessions/<pid>.json, and a live pid counts while it is a claude,
+# or whenever ps cannot say (sandboxed shells may not run it).
+claude_work_profile_busy() {
+    /usr/bin/find "$1/sessions" -mindepth 1 -maxdepth 1 -name '*.json' 2>/dev/null |
+        while read -r f; do
+            f=${f##*/}; f=${f%.json}
+            case "$f" in '' | *[!0-9]*) continue ;; esac
+            command kill -0 "$f" 2>/dev/null || continue
+            f=$(command ps -p "$f" -o command= 2>/dev/null) || { echo busy; continue; }
+            case "$f" in *claude*) echo busy ;; esac
+        done | grep -q busy
+}
+
 # Link session profile $1's durable items to ~/.claude-work, each to its final
 # target: Claude Code's atomic write follows one link, so a link to a link (e.g.
 # to ~/.claude-work/CLAUDE.md, itself a link into the dotfiles) would be
 # replaced by a plain file. A link pointing elsewhere is replaced. A real item
 # comes from a launch that ran unlinked (claude-swap recreated the profile
 # during it): its history and transcripts are merged into ~/.claude-work, keeping
-# the ~/.claude-work copy of a file both hold; its config is dropped.
+# the ~/.claude-work copy of a file both hold; its config is dropped. While a
+# claude runs in the profile, existing items are left as they are and only
+# missing links are made, so nothing moves under a live session.
 claude_work_link() {
-    local item src dst work="$HOME/.claude-work"
+    local item src dst work="$HOME/.claude-work" busy=
     [ -n "$1" ] && [ -d "$1" ] || return 1
+    claude_work_profile_busy "$1" && busy=1
     for item in projects plans todos file-history shell-snapshots plugins skills \
         commands agents themes rules output-styles; do
         command mkdir -p "$work/$item"
@@ -324,7 +341,11 @@ claude_work_link() {
         [ -e "$work/$item" ] || continue
         src=$(command realpath "$work/$item") && [ -n "$src" ] || continue
         dst="$1/$item"
-        if [ -L "$dst" ]; then
+        if [ -n "$busy" ] && { [ -e "$dst" ] || [ -L "$dst" ]; }; then
+            [ "$(command readlink "$dst")" = "$src" ] ||
+                echo "claude-work: $dst left as is while a claude runs in this profile; relaunch once it has ended" >&2
+            continue
+        elif [ -L "$dst" ]; then
             [ "$(command readlink "$dst")" = "$src" ] && continue
             command rm -f "$dst"
         elif [ "$(command realpath "$dst" 2>/dev/null)" = "$src" ]; then
