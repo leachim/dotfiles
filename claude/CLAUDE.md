@@ -91,6 +91,9 @@ Every job must be reproducible from files on disk, not from a Claude session.
   config path and job ID in the session output so the user can find them.
 - The only exception is a throwaway debug job (interactive `srun`, a one-off sanity
   check that produces no results to keep). Say explicitly when you treat a job as debug.
+- Prefix every job name (`--job-name`, in the sbatch file or `srun`) with the first three
+  letters of the session's working-directory name, lowercased, and a hyphen: `met-` in
+  `metron`, `slo-` in `sloth`. This applies to debug jobs too.
 
 Login nodes are shared: never run tests, data processing or any other compute on them at
 a parallelism that loads the node — keep worker/job counts low, and move anything heavier to a SLURM job.
@@ -130,6 +133,16 @@ Packing and sizing:
   wall clock to the measurement rather than to a guess. Report the measured rate.
 - Prefer one job that fills a node over several jobs that each leave GPUs idle; prefer
   checkpointing and resubmitting over requesting a wall clock you cannot justify.
+
+Preemption and resumability:
+- Prefer the preemptible partition where one exists (Clariden: `--partition=preemptable`)
+  over the normal one.
+- Any job that could lose more than 4 node-hours of work when it is preempted, killed or
+  times out must be resumable: it checkpoints often enough that at most 4 node-hours are
+  lost, handles SIGTERM by checkpointing, and resumes from the last checkpoint when the same
+  command is resubmitted (`--requeue` or a chained resubmission). Check this before
+  submitting; if a script cannot resume, make it resumable or split the work into pieces
+  below 4 node-hours each.
 
 # Credentials
 
