@@ -77,7 +77,8 @@ merge_settings () {
 }
 
 # One config dir per account: ~/.claude (personal) and ~/.claude-work (work,
-# used by the `claude-work` wrapper via CLAUDE_CONFIG_DIR). Both get the same
+# used by the `claude-work` wrapper via CLAUDE_CONFIG_DIR, or on macOS through
+# links from claude-swap's session profile). Both get the same
 # tracked config; logins, history, memory and the account keys of settings.json
 # stay separate.
 for entry in "$HOME/.claude:personal" "$HOME/.claude-work:work"; do
