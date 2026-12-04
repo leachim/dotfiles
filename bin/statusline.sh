@@ -203,6 +203,24 @@ if [ -n "$SESSION_ID" ] && read -r ST_STATE ST_START ST_LABEL 2>/dev/null < "$ST
   esac
 fi
 
+# Uptime of this run of the session: since the first refresh by this Claude
+# process, so a resume (new process, or /resume to another id) starts at 0.
+# The status line may run under a shell, so look a few parents up for claude.
+UPTIME=""
+if [ -n "$SESSION_ID" ]; then
+  UP_PID=$PPID; P=$PPID
+  for _ in 1 2 3; do
+    case "$(ps -o comm= -p "$P" 2>/dev/null)" in *claude*|*node*) UP_PID=$P; break ;; esac
+    P=$(ps -o ppid= -p "$P" 2>/dev/null | tr -d ' '); [ -n "$P" ] || break
+  done
+  UP_FILE="$HOME/.cache/claude-state/${SESSION_ID}.up"
+  read -r U_PID U_START 2>/dev/null < "$UP_FILE"
+  if [ "$U_PID" != "$UP_PID" ] || [ -z "$U_START" ]; then
+    U_START=$NOW; printf '%s %s\n' "$UP_PID" "$NOW" > "$UP_FILE" 2>/dev/null
+  fi
+  UPTIME=" | ${DIM}up $(fmt_dur $((NOW - U_START)))${RESET}"
+fi
+
 # Pane width: tmux's when inside it, else what Claude Code sets; 85 (half a
 # 13" screen) when neither says.
 COLS=""
@@ -214,7 +232,7 @@ strip() { printf '%b' "$1" | sed $'s/\033\\[[0-9;]*m//g'; }
 # Columns a plain string takes: terminals draw ◷ two wide.
 width() { local t=${1//◷/}; echo $(( 2 * ${#1} - ${#t} )); }
 
-LINE="${DIM}${MODEL}${RESET} ${BAR_COLOR}${BAR}${RESET} ${PCT}%${LIMITS}${CACHE}${SPEND}"
+LINE="${DIM}${MODEL}${RESET} ${BAR_COLOR}${BAR}${RESET} ${PCT}%${LIMITS}${CACHE}${SPEND}${UPTIME}"
 
 # Full-width bar (per session, so per pane) on its own line above the stats:
 # amber while the session waits on background work that will resume it, red

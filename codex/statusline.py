@@ -22,6 +22,7 @@ TOOL = {
 
 FOOTER = Path(__file__).resolve().parents[1] / "bin" / "claude-footer"
 last_workspace = (None, 0, "")
+session = (None, 0)  # (thread id, first render): a resumed thread restarts at 0
 
 
 def workspace(cwd):
@@ -81,8 +82,16 @@ def rate_limit(window, default_minutes, now):
     return styled(value, color)
 
 
+def uptime(thread_id, now):
+    global session
+    if thread_id != session[0]:
+        session = (thread_id, now)
+    return "up " + duration((now - session[1]) // 60)
+
+
 def render(state):
     thread = state.get("thread", {})
+    now = int(time.time())
     cwd = thread.get("workspace", {}).get("cwd")
     detail = [styled(workspace(cwd), "status-path")] if cwd else []
     name = " ".join((thread.get("name") or thread.get("id", "")[:8]).split())
@@ -105,7 +114,6 @@ def render(state):
         color = "red" if pct >= 90 else "yellow" if pct >= 70 else "green"
         stats.extend([" ", styled(f"{bar} {pct}%", color)])
 
-    now = int(time.time())
     for limit in state.get("account", {}).get("rate_limits", []):
         if limit.get("limit_id") == "codex":
             for key, minutes in (("primary_limit", 300), ("secondary_limit", 10080)):
@@ -122,6 +130,7 @@ def render(state):
         spend.extend(["↑" + tokens(uncached), "↓" + tokens(total["output_tokens"])])
     if spend:
         stats.extend([" | ", styled(" ".join(spend), "status-usage")])
+    stats.extend([" | ", styled(uptime(thread.get("id"), now), "status-usage")])
 
     children = []
     for item in detail:
