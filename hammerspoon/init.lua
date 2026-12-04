@@ -47,6 +47,7 @@ local targets = {
   ["4"] = {title = "overleaf"},
   ["5"] = {app = "Ghostty", title = "darwin"},
   ["6"] = {app = "Google Chrome"},
+  ["8"] = {app = "Mail"},
   ["9"] = {app = "Notes"},
 }
 
