@@ -31,6 +31,12 @@ set -ga terminal-overrides ",xterm-256color:Tc"
 # Enable RGB color if running in xterm(1)
 set -sa terminal-overrides ",xterm*:Tc"
 
+# Extended keys: ctrl+0 and other chords with no legacy encoding reach apps that
+# request them (Claude Code). 'screen*' covers a tmux started inside a tmux pane.
+set -s extended-keys on
+set -as terminal-features 'xterm*:extkeys'
+set -as terminal-features 'screen*:extkeys'
+
 # Default shell according to system in use
 set-option -g default-shell "$SHELL"
 
