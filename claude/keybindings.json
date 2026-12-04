@@ -5,7 +5,6 @@
     {
       "context": "Chat",
       "bindings": {
-        "ctrl+x ctrl+s": null,
         "ctrl+0": "chat:sendNow"
       }
     },
