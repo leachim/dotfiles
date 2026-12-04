@@ -37,36 +37,61 @@ end
 
 hs.hotkey.bind({"alt"}, "space", closeNotifications)
 
--- alt+<digit>: jump to a window. An entry with a title focuses the first window (most
--- recently used first) whose title contains it, ignoring case; an entry with only an
--- app focuses that app, launching it if needed.
+-- alt+<digit>: jump to a window. `tab` selects the Ghostty tab whose name contains it,
+-- `title` focuses the first browser window whose title contains it (both ignore case),
+-- and `app` alone focuses that app, launching it if needed.
 local targets = {
-  ["1"] = {app = "Ghostty", title = "clariden"},
-  ["2"] = {app = "Ghostty", title = "daint"},
+  ["1"] = {tab = "clariden"},
+  ["2"] = {tab = "daint"},
   ["3"] = {app = "Safari"},
   ["4"] = {title = "overleaf"},
-  ["5"] = {app = "Ghostty", title = "darwin"},
+  ["5"] = {tab = "darwin"},
   ["6"] = {app = "Google Chrome"},
   ["8"] = {app = "Mail"},
   ["9"] = {app = "Notes"},
 }
 
-local windowFilter = hs.window.filter.new{"Ghostty", "Safari", "Google Chrome"}
+local browserWindows = hs.window.filter.new{"Safari", "Google Chrome"}
 
-local function focusTarget(t)
-  if not t.title then
-    hs.application.launchOrFocus(t.app)
-    return
-  end
-  for _, w in ipairs(windowFilter:getWindows()) do
-    local app = w:application()
-    if (not t.app or (app and app:name() == t.app))
-       and (w:title() or ""):lower():find(t.title, 1, true) then
+-- Ghostty's AppleScript interface lists tabs in every window, including fullscreen
+-- ones on other desktops, which the accessibility API does not.
+local function focusGhosttyTab(name)
+  local ok, found = hs.osascript.applescript(string.format([[
+    tell application "Ghostty"
+      repeat with w in windows
+        repeat with t in tabs of w
+          if name of t contains "%s" then
+            select tab t
+            activate window w
+            activate
+            return true
+          end if
+        end repeat
+      end repeat
+    end tell
+    return false
+  ]], name))
+  return ok and found
+end
+
+local function focusBrowserWindow(title)
+  for _, w in ipairs(browserWindows:getWindows()) do
+    if (w:title() or ""):lower():find(title, 1, true) then
       w:focus()
-      return
+      return true
     end
   end
-  hs.alert.show("No window: " .. (t.app and t.app .. " " or "") .. t.title)
+  return false
+end
+
+local function focusTarget(t)
+  if t.tab then
+    if not focusGhosttyTab(t.tab) then hs.alert.show("No Ghostty tab: " .. t.tab) end
+  elseif t.title then
+    if not focusBrowserWindow(t.title) then hs.alert.show("No window: " .. t.title) end
+  else
+    hs.application.launchOrFocus(t.app)
+  end
 end
 
 for key, t in pairs(targets) do
