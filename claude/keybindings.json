@@ -3,6 +3,13 @@
   "$docs": "https://code.claude.com/docs/en/keybindings",
   "bindings": [
     {
+      "context": "Chat",
+      "bindings": {
+        "ctrl+x ctrl+s": null,
+        "ctrl+0": "chat:sendNow"
+      }
+    },
+    {
       "context": "Scroll",
       "bindings": {
         "meta+g": "scroll:bottom"
