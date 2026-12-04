@@ -259,11 +259,32 @@ update_uv () {
   success "uv"
 }
 
+# Without bun, the bun/packages.txt packages that npm installed globally (e.g.
+# under nvm). Only upgrades those already installed, like the rest of this script.
+update_npm_globals () {
+  local pkg pkgs=()
+  while IFS= read -r pkg || [ -n "$pkg" ]; do
+    [ -z "$pkg" ] && continue
+    if npm ls -g --depth=0 "$pkg" >/dev/null 2>&1; then
+      pkgs+=("$pkg@latest")
+    fi
+  done < "$DOTFILES_ROOT/bun/packages.txt"
+  if [ ${#pkgs[@]} -eq 0 ]; then
+    skip "npm global packages (bun not installed, none of bun/packages.txt installed with npm)"
+    return
+  fi
+  info "npm install -g ${pkgs[*]}"
+  npm install -g "${pkgs[@]}"
+  success "npm global packages"
+}
+
 # Bun and its global packages (bun/packages.txt, Codex among them). --latest
 # because the recorded caret ranges would otherwise pin 0.x packages to a minor.
 update_bun () {
   local global_dir="${BUN_INSTALL_GLOBAL_DIR:-$HOME/.bun/install/global}"
-  if ! command -v bun >/dev/null 2>&1; then
+  if ! command -v bun >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+    update_npm_globals
+  elif ! command -v bun >/dev/null 2>&1; then
     skip "bun (not installed)"
   elif ! bun --version >/dev/null 2>&1; then
     # The NFS home is shared across architectures; skip a bun built for another one
