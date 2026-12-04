@@ -36,3 +36,38 @@ local function closeNotifications()
 end
 
 hs.hotkey.bind({"alt"}, "space", closeNotifications)
+
+-- alt+<digit>: jump to a window. An entry with a title focuses the first window (most
+-- recently used first) whose title contains it, ignoring case; an entry with only an
+-- app focuses that app, launching it if needed.
+local targets = {
+  ["1"] = {app = "Ghostty", title = "clariden"},
+  ["2"] = {app = "Ghostty", title = "daint"},
+  ["3"] = {app = "Safari"},
+  ["4"] = {title = "overleaf"},
+  ["5"] = {app = "Ghostty", title = "darwin"},
+  ["6"] = {app = "Google Chrome"},
+  ["9"] = {app = "Notes"},
+}
+
+local windowFilter = hs.window.filter.new{"Ghostty", "Safari", "Google Chrome"}
+
+local function focusTarget(t)
+  if not t.title then
+    hs.application.launchOrFocus(t.app)
+    return
+  end
+  for _, w in ipairs(windowFilter:getWindows()) do
+    local app = w:application()
+    if (not t.app or (app and app:name() == t.app))
+       and (w:title() or ""):lower():find(t.title, 1, true) then
+      w:focus()
+      return
+    end
+  end
+  hs.alert.show("No window: " .. (t.app and t.app .. " " or "") .. t.title)
+end
+
+for key, t in pairs(targets) do
+  hs.hotkey.bind({"alt"}, key, function() focusTarget(t) end)
+end
