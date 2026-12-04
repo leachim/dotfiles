@@ -37,7 +37,7 @@ end
 
 hs.hotkey.bind({"alt"}, "space", closeNotifications)
 
--- alt+<digit>: jump to a window. An entry with a title focuses the first window (most
+-- right option+<digit>: jump to a window. Left option is left alone. An entry with a title focuses the first window (most
 -- recently used first) whose title contains it, ignoring case; an entry with only an
 -- app focuses that app, launching it if needed.
 local targets = {
@@ -69,6 +69,19 @@ local function focusTarget(t)
   hs.alert.show("No window: " .. (t.app and t.app .. " " or "") .. t.title)
 end
 
-for key, t in pairs(targets) do
-  hs.hotkey.bind({"alt"}, key, function() focusTarget(t) end)
-end
+local targetsByKeyCode = {}
+for key, t in pairs(targets) do targetsByKeyCode[hs.keycodes.map[key]] = t end
+
+-- hs.hotkey cannot tell the two option keys apart, so match on the raw device flags.
+-- Global so the tap is not garbage collected.
+local masks = hs.eventtap.event.rawFlagMasks
+windowHotkeyTap = hs.eventtap.new({hs.eventtap.event.types.keyDown}, function(event)
+  local t = targetsByKeyCode[event:getKeyCode()]
+  if not t or not event:getFlags():containExactly({"alt"}) then return false end
+  local raw = event:rawFlags()
+  if raw & masks.deviceRightAlternate == 0 or raw & masks.deviceLeftAlternate ~= 0 then
+    return false
+  end
+  focusTarget(t)
+  return true
+end):start()
