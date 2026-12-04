@@ -95,15 +95,18 @@ Every job must be reproducible from files on disk, not from a Claude session.
   letters of the session's working-directory name, lowercased, and a hyphen: `met-` in
   `metron`, `slo-` in `sloth`. This applies to debug jobs too.
 
-Never write training runs, checkpoints, datasets, embeddings, job logs or other bulk
-outputs under `$HOME`, including a repo checkout that lives there (`artifacts/`,
-`outputs/`, `data/`). Home has a 50 GB quota, and filling it breaks every session and
-login on the cluster. Send them to scratch (`/iopsstor/scratch/cscs/$USER`,
-`/ritom/scratch/cscs/$USER`, `/capstor/scratch/cscs/$USER`) and point the repo at them
-through the config or a symlink. Scratch is purged daily of files not accessed in 14
-days (iopsstor) or 30 days (capstor), so results to keep go to `/capstor/store` once
-the run finishes. Small text results that belong in git (tables, metrics, figures) may
-stay in the repo.
+Store all datasets and experiment artifacts on `/ritom` or `/iopsstor`, never under
+`$HOME`: home has a 50 GB quota, and filling it breaks every session and login on the
+cluster. This includes source downloads, prepared datasets, splits, features,
+checkpoints, predictions, run logs, generated reports and recovery copies. Keep code,
+job scripts, configuration and documentation in the Git checkout.
+
+Use the repository's `results/`, `splits/` and `logs/` links for their respective
+outputs. Verify the physical destination with `realpath` before a download, data build
+or job submission. A repository-relative path such as `artifacts/<run>/` is suitable
+only when it resolves onto ritom or iopsstor. If the destination is unavailable or
+read-only, report the blocker before writing data elsewhere. Iopsstor scratch deletes
+files not accessed in 14 days: move anything meant to outlive that before it expires.
 
 Login nodes are shared: never run tests, data processing or any other compute on them at
 a parallelism that loads the node — keep worker/job counts low, and move anything heavier to a SLURM job.
