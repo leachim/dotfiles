@@ -71,13 +71,6 @@ build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
 # personality and safety rules cannot drift apart.
 link_codex_item "$HOME/.dotfiles/claude/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
 
-# Command rules: one tracked file each, linked beside default.rules, which
-# codex writes itself (approved TUI commands) and stays untracked.
-mkdir -p "$CODEX_DIR/rules"
-for rules in "$DOTFILES_CODEX"/rules/*.rules; do
-    link_codex_item "$rules" "$CODEX_DIR/rules/$(basename "$rules")"
-done
-
 # Print the diff a sudo install applies: installed copy (or nothing) -> tracked copy
 show_install_diff () {
     if [ -e "$2" ]; then diff -u "$2" "$1"; else diff -u /dev/null "$1"; fi | sed 's/^/    /'

@@ -67,14 +67,18 @@ def load_credentials(env=None, home=None):
     """(app token, your user key, group key), environment first.
 
     Same sources as bin/push and bin/push-alert: the token and user key from
-    ~/.secrets/pushover (or PUSHOVER_CREDENTIALS), the group key from
+    ~/.config/pushover/credentials (or PUSHOVER_CREDENTIALS; the old
+    ~/.secrets/pushover as a fallback), the group key from
     PUSHOVER_ALERTS, picked out of ~/.localrc when the environment lacks it.
     """
     env = os.environ if env is None else env
     home = home or os.path.expanduser("~")
-    creds_path = env.get("PUSHOVER_CREDENTIALS") or os.path.join(
-        home, ".secrets", "pushover"
-    )
+    creds_path = env.get("PUSHOVER_CREDENTIALS")
+    if not creds_path:
+        creds_path = os.path.join(home, ".config", "pushover", "credentials")
+        legacy = os.path.join(home, ".secrets", "pushover")
+        if not os.access(creds_path, os.R_OK) and os.access(legacy, os.R_OK):
+            creds_path = legacy
     creds = read_assignments(creds_path, {"PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"})
     token = env.get("PUSHOVER_API_TOKEN") or creds.get("PUSHOVER_API_TOKEN")
     user = env.get("PUSHOVER_USER_KEY") or creds.get("PUSHOVER_USER_KEY")

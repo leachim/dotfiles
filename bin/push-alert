@@ -10,7 +10,7 @@
 #
 # The key is PUSHOVER_ALERTS (~/.localrc): the delivery GROUP, i.e. who receives
 # the alert, which Pushover takes in `user=`, not `token=`. The app token stays
-# in ~/.secrets/pushover and bin/push reads it on its own. ~/.localrc is not
+# in ~/.config/pushover/credentials and bin/push reads it on its own. ~/.localrc is not
 # sourced by non-interactive shells or SLURM jobs, so the key is picked out of
 # the file here when it is not already in the environment. It is a credential:
 # it is never printed, only handed to push through the environment.

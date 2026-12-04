@@ -247,8 +247,10 @@ secrets openrouter      # just that one
 | `~/.secrets/openrouter` | `claude-op` |
 | `~/.secrets/opencode` | `opencode()` |
 | `~/.secrets/gemini` | `gemini-api` |
-| `~/.secrets/pushover` | `bin/push`, which reads the file directly |
 | `~/.secrets/github` | nothing — drop it once `gh auth login` is in use |
+
+Pushover is the exception: its credentials live in `~/.config/pushover/credentials`,
+which `bin/push` reads directly, so `push-alert` works inside the agents' sandboxes.
 
 Each wrapper names only the services its tool needs, so no tool sees another
 tool's keys. All three agent configs deny read access to `.secrets` and leave `.env`

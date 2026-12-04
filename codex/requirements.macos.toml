@@ -58,6 +58,8 @@ glob_scan_max_depth = 4
 "~/.dotfiles/bin" = "read"
 "~/.config/git" = "read"
 "~/.config/gh" = "read"
+# Pushover credentials, so push-alert works inside the sandbox (bin/push).
+"~/.config/pushover" = "read"
 "~/Library/Keychains" = "read"
 "~/.local" = "read"
 "~/.local/share/opencode" = "deny"

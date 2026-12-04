@@ -1,10 +1,18 @@
 #!/bin/bash
 # Send push notifications via Pushover API
 #
-# Credentials are read from ~/.secrets/pushover at call time; nothing exports
-# them. Override the location with PUSHOVER_CREDENTIALS. Pre-set env vars win.
+# Credentials are read from ~/.config/pushover/credentials at call time;
+# nothing exports them. They live outside ~/.secrets because the agents'
+# sandboxes mask ~/.secrets and push-alert must work inside them (codex's Linux
+# sandbox cannot reopen one file under that mask). ~/.secrets/pushover is still
+# read on hosts not yet moved over. Override the location with
+# PUSHOVER_CREDENTIALS. Pre-set env vars win.
 
-PUSHOVER_CREDENTIALS="${PUSHOVER_CREDENTIALS:-$HOME/.secrets/pushover}"
+if [ -z "${PUSHOVER_CREDENTIALS:-}" ]; then
+    PUSHOVER_CREDENTIALS="$HOME/.config/pushover/credentials"
+    [ -r "$PUSHOVER_CREDENTIALS" ] || [ ! -r "$HOME/.secrets/pushover" ] ||
+        PUSHOVER_CREDENTIALS="$HOME/.secrets/pushover"
+fi
 
 if [ -z "$PUSHOVER_API_TOKEN" ] || [ -z "$PUSHOVER_USER_KEY" ]; then
     if [ -r "$PUSHOVER_CREDENTIALS" ]; then
