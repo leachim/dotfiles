@@ -38,22 +38,20 @@ end
 hs.hotkey.bind({"alt"}, "space", closeNotifications)
 
 -- alt+<digit>: jump to a window. `tab` selects the Ghostty tab whose name contains it,
--- `title` focuses the first browser window whose title contains it (both ignore case),
+-- `url` selects the Safari or Chrome tab whose URL contains it (both ignore case),
 -- and `app` alone focuses that app, launching it if needed.
 local targets = {
   ["1"] = {tab = "clariden"},
   ["2"] = {tab = "daint"},
   ["3"] = {app = "Safari"},
-  ["4"] = {title = "overleaf"},
+  ["4"] = {url = "overleaf.com"},
   ["5"] = {tab = "darwin"},
   ["6"] = {app = "Google Chrome"},
   ["8"] = {app = "Mail"},
   ["9"] = {app = "Notes"},
 }
 
-local browserWindows = hs.window.filter.new{"Safari", "Google Chrome"}
-
--- Ghostty's AppleScript interface lists tabs in every window, including fullscreen
+-- The apps' AppleScript interfaces list tabs in every window, including fullscreen
 -- ones on other desktops, which the accessibility API does not.
 local function focusGhosttyTab(name)
   local ok, found = hs.osascript.applescript(string.format([[
@@ -74,11 +72,34 @@ local function focusGhosttyTab(name)
   return ok and found
 end
 
-local function focusBrowserWindow(title)
-  for _, w in ipairs(browserWindows:getWindows()) do
-    if (w:title() or ""):lower():find(title, 1, true) then
-      w:focus()
-      return true
+local selectTab = {
+  ["Safari"] = "set current tab of w to t",
+  ["Google Chrome"] = "set active tab index of w to i",
+}
+
+local function focusBrowserTab(url)
+  for app, select in pairs(selectTab) do
+    if hs.application.get(app) then
+      local ok, found = hs.osascript.applescript(string.format([[
+        tell application "%s"
+          repeat with w in windows
+            set i to 0
+            repeat with t in tabs of w
+              set i to i + 1
+              try
+                if URL of t contains "%s" then
+                  %s
+                  set index of w to 1
+                  activate
+                  return true
+                end if
+              end try
+            end repeat
+          end repeat
+        end tell
+        return false
+      ]], app, url, select))
+      if ok and found then return true end
     end
   end
   return false
@@ -87,8 +108,8 @@ end
 local function focusTarget(t)
   if t.tab then
     if not focusGhosttyTab(t.tab) then hs.alert.show("No Ghostty tab: " .. t.tab) end
-  elseif t.title then
-    if not focusBrowserWindow(t.title) then hs.alert.show("No window: " .. t.title) end
+  elseif t.url then
+    if not focusBrowserTab(t.url) then hs.alert.show("No browser tab: " .. t.url) end
   else
     hs.application.launchOrFocus(t.app)
   end
