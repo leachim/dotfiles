@@ -9,7 +9,7 @@
 #   secrets openrouter          just that one
 #   claude-op / opencode /      each names the services its tool needs, in a
 #   gemini-api                    subshell
-#   bin/push                    reads ~/.config/pushover/credentials directly
+#   bin/push                    reads ~/.secrets/pushover directly
 #   bin/slac                    reads ~/.secrets/slack directly
 
 # The one exception is PUSHOVER_ALERTS below: it is a credential, but it lives
@@ -18,7 +18,7 @@
 # --- Pushover ---
 # Delivery GROUP key for bin/push-alert -- it decides who receives an alert and
 # goes in Pushover's `user=` field, not `token=` (the app token stays in
-# ~/.config/pushover/credentials, which bin/push reads on its own). Treat it as a secret:
+# ~/.secrets/pushover, which bin/push reads on its own). Treat it as a secret:
 # pass it by name, never echo it into a log, a commit or a job script.
 # export PUSHOVER_ALERTS=""
 

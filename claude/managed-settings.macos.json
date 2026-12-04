@@ -57,7 +57,7 @@
         "~/.dotfiles/claude/skills",
         "~/.dotfiles/bin",
         "~/.localrc",
-        "~/.config/pushover",
+        "~/.secrets/pushover",
         "~/.ssh/config"
       ]
     }

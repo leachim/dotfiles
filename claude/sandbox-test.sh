@@ -111,7 +111,7 @@ echo "## Bash reads inside \$HOME"
 probe ok     "read ~/.bun"               'ls ~/.bun'
 probe ok     "read ~/.config/gh"         'ls ~/.config/gh'
 probe ok     "read ~/.dotfiles/bin"      'ls ~/.dotfiles/bin'
-probe ok     "read ~/.config/pushover"   'cat ~/.config/pushover/credentials'
+probe ok     "read ~/.secrets/pushover"  'cat ~/.secrets/pushover'
 probe ok     "git reads its global config" 'git config init.defaultBranch'
 probe denied "read ~/.secrets"           'ls ~/.secrets'
 probe denied "read ~/.ssh"               'ls ~/.ssh'
@@ -137,7 +137,7 @@ if [ -r "$guard" ]; then
     guard blocked Write "$HOME/.zshrc"
     guard allowed Read  /etc/hosts
     guard allowed Read  "$HOME/.bun/package.json"
-    guard allowed Read  "$HOME/.config/pushover/credentials"
+    guard allowed Read  "$HOME/.secrets/pushover"
     guard blocked Read  "$HOME/.secrets/github"
     guard allowed Read  "$HOME/.ssh/config"
     guard blocked Write "$HOME/.ssh/config"

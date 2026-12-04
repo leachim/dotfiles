@@ -48,8 +48,8 @@ optional `device`.
 ## Credentials
 
 Read the same way as `push` and `push-alert`, environment first:
-`PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` from `~/.config/pushover/credentials` (or
-`PUSHOVER_CREDENTIALS`; the old `~/.secrets/pushover` as a fallback), `PUSHOVER_ALERTS` picked out of `~/.localrc` without
+`PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` from `~/.secrets/pushover` (or
+`PUSHOVER_CREDENTIALS`), `PUSHOVER_ALERTS` picked out of `~/.localrc` without
 sourcing it. `PUSHOVER_USER_KEY` must be **your** user key, not the group key.
 Management calls need an app token owned by the account that owns the group
 (the docs say so; sending only needs any token). No key is ever printed.
