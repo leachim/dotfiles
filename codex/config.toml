@@ -1,9 +1,9 @@
 # Codex CLI configuration.
 #
-# Symlinked to ~/.codex/config.toml by codex/install.sh on macOS; Linux hosts
-# get config.linux.toml instead. Codex edits this file in place and preserves
-# comments, so its own additions (project trust levels, model migration
-# notices, TUI counters) land here and show up as repo diffs. Only the config
+# Copied into ~/.codex/config.toml by codex/install.sh on macOS; Linux hosts
+# get config.linux.toml instead. Codex's own additions (project trust levels,
+# TUI counters) stay in an untracked tail of the installed file, below a
+# marker line; re-run codex/install.sh after editing this file. Only the config
 # is tracked -- the rest of ~/.codex is auth, session history and ~850MB of
 # installed packages, none of which belong in git.
 

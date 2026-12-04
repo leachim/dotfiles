@@ -1,8 +1,9 @@
-# Codex CLI configuration for Linux hosts. codex/install.sh symlinks it to
+# Codex CLI configuration for Linux hosts. codex/install.sh copies it into
 # ~/.codex/config.toml everywhere but macOS, which uses config.toml and keeps
-# the sandbox profile in the root-owned requirements file. Codex edits this
-# file in place and preserves comments, so its own additions (project trust
-# levels, model migration notices, TUI counters) land here as repo diffs.
+# the sandbox profile in the root-owned requirements file. Codex's own
+# additions (project trust levels, TUI counters) are per host: they stay in an
+# untracked tail of the installed file, below a marker line. Re-run
+# codex/install.sh after editing this file.
 
 model = "gpt-6.2-astra"
 model_reasoning_effort = "high"

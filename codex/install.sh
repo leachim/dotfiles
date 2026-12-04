@@ -35,8 +35,37 @@ link_codex_item () {
     echo "  Linked $src -> $dst"
 }
 
+# ~/.codex/config.toml is a real, untracked file: the tracked config, a marker
+# line, then a per-host tail. Codex has no include directive and its other
+# config layers live in root-owned /etc/codex, so the host-specific state it
+# writes (project trust levels, TUI counters) cannot go to a separate file.
+# It appends new tables at the end, below the marker, and each install keeps
+# that tail while replacing everything above it with the tracked copy. Re-run
+# this script after changing the tracked config. Edits codex makes to keys
+# above the marker are dropped; the diff below shows them.
+CODEX_LOCAL_MARK='# ---- host-local: untracked, kept by codex/install.sh; codex appends below ----'
+
+build_codex_config () {
+    local src=$1 dst=$2 tmp="$2.tmp.$$"
+    [ -f "$src" ] || return 0
+    if [ -L "$dst" ]; then
+        rm "$dst"
+    elif [ -f "$dst" ] && ! grep -qxF "$CODEX_LOCAL_MARK" "$dst"; then
+        backup_codex_item "$dst"
+    fi
+    {
+        cat "$src"
+        printf '\n%s\n' "$CODEX_LOCAL_MARK"
+        if [ -f "$dst" ]; then awk -v m="$CODEX_LOCAL_MARK" 'found; $0 == m { found = 1 }' "$dst"; fi
+    } > "$tmp" || { rm -f "$tmp"; return 1; }
+    if [ -f "$dst" ] && cmp -s "$tmp" "$dst"; then rm -f "$tmp"; return 0; fi
+    if [ -f "$dst" ]; then diff -u "$dst" "$tmp" | sed 's/^/    /'; fi
+    mv "$tmp" "$dst"
+    echo "  Built $dst from $src (host-local tail kept)"
+}
+
 if [ "$(uname -s)" = Darwin ]; then cfg=config.toml; else cfg=config.linux.toml; fi
-link_codex_item "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
+build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
 
 # Global instructions: the same file as Claude Code's and opencode's, so the
 # personality and safety rules cannot drift apart.
