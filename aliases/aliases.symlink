@@ -144,9 +144,43 @@ no_sandbox_on_mac () {
         return 1
     fi
 }
+# The project's data folders on ritom and iopsstor scratch, one per line: what
+# the repo's results/splits/logs/data/artifacts links point at, and
+# Results/<name>, Data/<name> on both plus iopsstor/<name>, where <name> is the
+# lowercased repo directory name. Only existing directories strictly below the
+# two scratch roots, and none with a dot in the path (codex's -c key syntax
+# splits on dots). Alps only (Clariden, Daint: CLUSTER_NAME is set by CSCS);
+# prints nothing elsewhere.
+codex_project_dirs () {
+    case "${CLUSTER_NAME:-}" in clariden|daint) ;; *) return 0 ;; esac
+    local root name l d r="/ritom/scratch/cscs/$USER" i="/iopsstor/scratch/cscs/$USER"
+    root=$(git rev-parse --show-toplevel 2> /dev/null || pwd)
+    name=$(basename "$root" | tr '[:upper:]' '[:lower:]')
+    {
+        for l in results splits logs data artifacts outputs; do
+            [ -L "$root/$l" ] && readlink -f "$root/$l"
+        done
+        for d in "$r/Results/$name" "$r/Data/$name" "$i/Results/$name" "$i/Data/$name" "$i/$name"; do
+            [ -d "$d" ] && readlink -f "$d"
+        done
+    } | while IFS= read -r d; do
+        case "$d" in *.*) continue ;; "$r"/?*|"$i"/?*) [ -d "$d" ] && echo "$d" ;; esac
+    done | sort -u | awk 'k == "" || index($0, k "/") != 1 { print; k = $0 }'
+}
 # CODEX_NO_DAEMON=1 (set in hosts/hostnames/*.sh) runs without the shared
-# background app-server.
+# background app-server. The sandbox writes only the workspace and temp dirs;
+# the project's data folders (codex_project_dirs) are added as write grants at
+# launch, so datasets and run outputs can go to scratch rather than into the
+# checkout. Other projects' folders and the rest of scratch stay read-only.
 codex() {
+    local d
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        set -- -c "permissions.confined.filesystem.$d=\"write\"" "$@"
+        echo "codex: write access to $d" >&2
+    done <<EOF
+$(codex_project_dirs)
+EOF
     set -- ${CODEX_NO_DAEMON:+--no-daemon} "$@"
     if [ "$PWD" = "/cluster/home" ]; then
         AI_AGENT=codex command codex -C "$HOME" "$@"

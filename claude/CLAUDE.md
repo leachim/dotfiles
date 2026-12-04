@@ -102,7 +102,11 @@ checkpoints, predictions, run logs, generated reports and recovery copies. Keep 
 job scripts, configuration and documentation in the Git checkout.
 
 Use the repository's `results/`, `splits/` and `logs/` links for their respective
-outputs. Verify the physical destination with `realpath` before a download, data build
+outputs. On Clariden and Daint each project has its own folders: `Results/<project>` and
+`Data/<project>` under `/ritom/scratch/cscs/$USER` and `/iopsstor/scratch/cscs/$USER`
+(`<project>` is the lowercased repo name). Codex can write only to these and to what the
+repo links point at; it cannot create a missing one, so report that instead of writing
+elsewhere. Verify the physical destination with `realpath` before a download, data build
 or job submission. A repository-relative path such as `artifacts/<run>/` is suitable
 only when it resolves onto ritom or iopsstor. If the destination is unavailable or
 read-only, report the blocker before writing data elsewhere. Iopsstor scratch deletes
