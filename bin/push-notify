@@ -7,7 +7,8 @@
 #                Group PUSHOVER_NOTIFICATIONS, priority 1 (high, sounds in quiet hours).
 #   push-alert   emergencies only: a job failed or diverged, an allocation is about to
 #                be lost, a decision is blocked. Group PUSHOVER_ALERTS,
-#                priority 2 (repeats every 60 s for up to 1 h until acknowledged).
+#                priority 2 (repeats every 60 s for up to 1 h until acknowledged),
+#                sound "vibrate" (vibration only, no tone).
 #
 #   push-notify "eval finished: 0.412 Spearman on 4,978 variants"
 #   push-alert  "training diverged at step 4100 (loss 8.3)"
@@ -26,15 +27,16 @@
 # host", then the message.
 
 # bin/push-info and bin/push-alert re-run this script with _PUSH_KIND set.
+PRESET=()
 case "${_PUSH_KIND:-}" in
-    alert) NAME=push-alert  GROUP_VAR=PUSHOVER_ALERTS        PRIORITY=2 ;;
+    alert) NAME=push-alert  GROUP_VAR=PUSHOVER_ALERTS        PRIORITY=2 PRESET=(-s vibrate) ;;
     info)  NAME=push-info   GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=0 ;;
     *)     NAME=push-notify GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=1 ;;
 esac
 unset _PUSH_KIND
 
 [[ "$1" == "-h" || "$1" == "--help" ]] && {
-    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 }
 
@@ -97,4 +99,4 @@ SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 PUSH="$SELF_DIR/push"
 [ -x "$PUSH" ] || PUSH="$HOME/.dotfiles/bin/push"
 
-PUSHOVER_USER_KEY="${!GROUP_VAR}" exec "$PUSH" "$MESSAGE" "$TITLE" -p "$PRIORITY" "$@"
+PUSHOVER_USER_KEY="${!GROUP_VAR}" exec "$PUSH" "$MESSAGE" "$TITLE" -p "$PRIORITY" "${PRESET[@]}" "$@"

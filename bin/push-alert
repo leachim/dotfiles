@@ -1,4 +1,4 @@
 #!/bin/bash
-# Emergency Pushover alert: group PUSHOVER_ALERTS, priority 2 (repeats
+# Emergency Pushover alert: group PUSHOVER_ALERTS, priority 2, sound vibrate (repeats
 # until acknowledged). Everything lives in bin/push-notify; see push-notify --help.
 _PUSH_KIND=alert exec "$(cd "$(dirname "$0")" && pwd)/push-notify" "$@"
