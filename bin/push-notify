@@ -7,7 +7,7 @@
 #                Group PUSHOVER_NOTIFICATIONS, priority 1 (high, sounds in quiet hours).
 #   push-alert   emergencies only: a job failed or diverged, an allocation is about to
 #                be lost, a decision is blocked. Group PUSHOVER_ALERTS,
-#                priority 2 (repeats every 60 s for up to 1 h until acknowledged),
+#                priority 2 (repeats every 60 s for up to 20 min until acknowledged),
 #                sound "vibrate" (vibration only, no tone).
 #
 #   push-notify "eval finished: 0.412 Spearman on 4,978 variants"
