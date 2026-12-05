@@ -174,12 +174,12 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   `GEMINI.md` and `config/hooks.json`, and merges `antigravity/settings.json`
   into `antigravity-cli/settings.json`, a file agy rewrites itself. The merged
   `permissions.deny` rules refuse `sudo` and host control, `gh repo delete`,
-  and everything in `~/.secrets` except `pushover`, which the push scripts
-  read: agy has no exceptions to a deny rule, so the installer denies each
-  other file there by path, allows `pushover` (the terminal sandbox hides
-  files outside the workspace otherwise) and denies shell commands that name
-  another `.secrets` path by regex. After adding a file
-  to `~/.secrets`, run `script/link` so it gets its rule. `hooks.json`
+  reads of `~/.secrets` and any command that names a `.secrets` path. agy has
+  no exceptions to a deny rule, so `~/.secrets/pushover` is reached through
+  `permissions.allow` for `push-info`, `push-notify` and `push-alert`, which
+  run outside agy's terminal sandbox and read the file themselves. A command
+  the user approves to run outside the sandbox is checked only by the regex
+  rules, which simple indirection defeats. `hooks.json`
   carries the Pushover ping for a turn of 60 s or more through
   `bin/claude-notify --agy` (`PreInvocation`/`Stop`); agy has no hook event
   for an approval prompt or a question, so those are not pinged. Sign in by

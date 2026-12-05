@@ -119,18 +119,18 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # Settings: merge the tracked keys into agy's own file. Permission rules are
 # added to the lists already there; any other tracked key replaces its value.
 #
-# The ~/.secrets rules are generated here, not tracked. Credentials are off
-# limits except ~/.secrets/pushover, which push-info, push-notify and
-# push-alert read. agy lets deny beat allow and has no exceptions, so instead
-# of the directory each other file in it is denied by absolute path (a "~"
-# target is ignored by the terminal sandbox). That covers the read tool and
-# sandboxed commands; the sandbox hides files outside the workspace anyway,
-# hence the allow rule for pushover. A file added to ~/.secrets later has no
-# read_file rule until this installer runs again (script/link).
+# The ~/.secrets rules are generated here, because they need the absolute path
+# (a "~" target is ignored by the terminal sandbox). The directory is denied
+# for read_file, which is recursive and covers the read tool and sandboxed
+# commands. agy lets deny beat allow, so there is no exception for
+# ~/.secrets/pushover: instead the tracked settings allow the commands
+# push-info, push-notify and push-alert, which then run outside the sandbox
+# without a prompt and read that file themselves.
 #
-# Commands that leave the sandbox are covered by regex rules. agy matches a
-# regex rule token by token from the start of the command, so there is one
-# rule per position of a .secrets path other than pushover, up to 12 tokens.
+# A command that leaves the sandbox is not checked against read_file rules,
+# so regex rules deny any command naming a .secrets path. agy matches a regex
+# rule token by token from the start of the command, each token anchored, so
+# there is one rule per token position, up to 12.
 python3 -I - "$DOTFILES_AGY/settings.json" "$GEMINI_DIR/antigravity-cli/settings.json" <<'EOF' || exit 1
 import json, os, sys
 
@@ -154,22 +154,13 @@ for key, value in tracked.items():
         live[key] = value
 
 secrets = os.path.expanduser("~/.secrets")
-try:
-    names = sorted(n for n in os.listdir(secrets) if n != "pushover")
-except OSError:
-    names = []
-deny = live.setdefault("permissions", {}).setdefault("deny", [])
-deny[:] = [r for r in deny if ".secrets" not in r]
-deny.extend("read_file(%s/%s)" % (secrets, n) for n in names)
-token = (
-    r".*\.secrets($|[^/]|/$|/(p|pu|pus|push|pusho|pushov|pushove)$"
-    r"|/([^p]|p[^u]|pu[^s]|pus[^h]|push[^o]|pusho[^v]|pushov[^e]|pushove[^r]|pushover[\w.-])).*"
-)
-deny.extend("command(regex:%s)" % " ".join([".*"] * i + [token]) for i in range(12))
-allow = live["permissions"].setdefault("allow", [])
-grant = "read_file(%s/pushover)" % secrets
-if grant not in allow:
-    allow.append(grant)
+perms = live.setdefault("permissions", {})
+for kind in ("allow", "ask", "deny"):
+    if kind in perms:
+        perms[kind] = [r for r in perms[kind] if ".secrets" not in r]
+deny = perms.setdefault("deny", [])
+deny.append("read_file(%s)" % secrets)
+deny.extend("command(regex:%s)" % " ".join([".*"] * i + [r".*\.secrets.*"]) for i in range(12))
 
 if json.dumps(live, sort_keys=True) != before:
     tmp = live_path + ".tmp"
