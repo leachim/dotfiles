@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import time
@@ -23,6 +24,7 @@ TOOL = {
 FOOTER = Path(__file__).resolve().parents[1] / "bin" / "claude-footer"
 last_workspace = (None, 0, "")
 session = (None, 0)  # (thread id, first render): a resumed thread restarts at 0
+last_goal = (None, 0, False)  # (thread id, checked, active)
 
 
 def workspace(cwd):
@@ -39,6 +41,40 @@ def workspace(cwd):
                 label = os.path.basename(cwd) or cwd
         last_workspace = (cwd, now, label)
     return " ".join(label.split())[:100]
+
+
+def goal_active(thread_id):
+    """Whether the thread has an active /goal; codex keeps goals in sqlite.
+
+    CODEX_SQLITE_HOME (set per login node in hosts/hostnames/*.sh), else codex's
+    default, CODEX_HOME. Read-only, refreshed every 5s.
+    """
+    global last_goal
+    previous, checked, active = last_goal
+    now = time.monotonic()
+    if thread_id == previous and now - checked < 5:
+        return active
+    home = os.environ.get("CODEX_SQLITE_HOME") or os.environ.get(
+        "CODEX_HOME"
+    ) or os.path.expanduser("~/.codex")
+    active = False
+    try:
+        db = sqlite3.connect(
+            "file:" + os.path.join(home, "goals_1.sqlite") + "?mode=ro",
+            uri=True,
+            timeout=0.1,
+        )
+        try:
+            row = db.execute(
+                "SELECT status FROM thread_goals WHERE thread_id = ?", (thread_id,)
+            ).fetchone()
+            active = row is not None and row[0] == "active"
+        finally:
+            db.close()
+    except sqlite3.Error:
+        pass
+    last_goal = (thread_id, now, active)
+    return active
 
 
 def styled(value, color):
@@ -139,7 +175,11 @@ def render(state):
         children.append(item)
     if children:
         children.append("\n")
-    return {"type": "text", "children": children + stats}
+    children += stats
+    # ⚡ at the far left of the first line while a /goal is active.
+    if thread.get("id") and goal_active(thread["id"]):
+        children.insert(0, styled("⚡ ", "yellow"))
+    return {"type": "text", "children": children}
 
 
 def respond(method, params):

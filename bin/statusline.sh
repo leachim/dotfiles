@@ -96,21 +96,27 @@ TOKENS=""; SPEND=""
 TOK_SID=$(extract_str "$input_lines" session_id); TOK_SID=${TOK_SID//[^A-Za-z0-9_-]/}
 TOK_FILE="$HOME/.cache/claude-state/${TOK_SID:-none}.tok"
 if [ -r "$TRANSCRIPT" ] && [ -n "$TOK_SID" ]; then
-  # State: <offset> <in> <out> <last id> <last in> <last out>; reset when the
-  # file shrank (rewritten) or there is none.
-  read -r T_OFF T_IN T_OUT T_ID T_LIN T_LOUT 2>/dev/null < "$TOK_FILE"
+  # State: <offset> <in> <out> <last id> <last in> <last out> <goal>; reset
+  # when the file shrank (rewritten) or there is none. <goal> is 1 while a
+  # /goal is active: set by a goal_status attachment with met:false, ended by
+  # met:true or "Goal cleared". A state from before the goal field is rescanned.
+  read -r T_OFF T_IN T_OUT T_ID T_LIN T_LOUT T_GOAL 2>/dev/null < "$TOK_FILE"
   SIZE=$(wc -c < "$TRANSCRIPT" | tr -d ' ')
   case "$T_OFF$T_IN$T_OUT$T_LIN$T_LOUT" in ''|*[!0-9]*) T_OFF=0 ;; esac
+  case "$T_GOAL" in 0|1) ;; *) T_OFF=0 ;; esac
   [ "$T_OFF" -gt "$SIZE" ] && T_OFF=0
-  [ "$T_OFF" -eq 0 ] && { T_IN=0; T_OUT=0; T_ID=-; T_LIN=0; T_LOUT=0; }
+  [ "$T_OFF" -eq 0 ] && { T_IN=0; T_OUT=0; T_ID=-; T_LIN=0; T_LOUT=0; T_GOAL=0; }
   if [ "$SIZE" -gt "$T_OFF" ]; then
     # Byte counts need LC_ALL=C. A last line without its newline is still being
     # written: leave it for the next refresh.
     STATE=$(tail -c +$((T_OFF + 1)) "$TRANSCRIPT" | head -c $((SIZE - T_OFF)) | LC_ALL=C awk \
       -v off="$T_OFF" -v size=$((SIZE - T_OFF)) -v tin="$T_IN" -v tout="$T_OUT" \
-      -v lid="$T_ID" -v lin="$T_LIN" -v lout="$T_LOUT" '
+      -v lid="$T_ID" -v lin="$T_LIN" -v lout="$T_LOUT" -v goal="$T_GOAL" '
       function num(u, k) { return match(u, "\"" k "\":[0-9]+") ? substr(u, RSTART + length(k) + 3, RLENGTH - length(k) - 3) + 0 : 0 }
       function take(l,   id, u, o) {
+        if (index(l, "\"attachment\":{\"type\":\"goal_status\",\"met\":false")) goal = 1
+        else if (index(l, "\"attachment\":{\"type\":\"goal_status\",\"met\":true")) goal = 0
+        else if (index(l, "<local-command-stdout>Goal cleared")) goal = 0
         if (l !~ /"type":"assistant"/ || !match(l, /"id":"msg_[^"]*"/)) return
         id = substr(l, RSTART + 6, RLENGTH - 7)
         if (!match(l, /"usage":\{/)) return
@@ -124,10 +130,10 @@ if [ -r "$TRANSCRIPT" ] && [ -n "$TOK_SID" ]; then
       END {
         if (n && bytes <= size) take(prev); else if (n) bytes -= length(prev) + 1
         for (i in in_) { tin += in_[i]; tout += out[i] }
-        print off + bytes, tin, tout, lid, in_[lid], out[lid]
+        print off + bytes, tin, tout, lid, in_[lid], out[lid], goal + 0
       }')
     if [ -n "$STATE" ]; then
-      read -r T_OFF T_IN T_OUT T_ID T_LIN T_LOUT <<< "$STATE"
+      read -r T_OFF T_IN T_OUT T_ID T_LIN T_LOUT T_GOAL <<< "$STATE"
       mkdir -p "${TOK_FILE%/*}" 2>/dev/null && printf '%s\n' "$STATE" > "$TOK_FILE" 2>/dev/null
     fi
   fi
@@ -229,8 +235,13 @@ COLS=${COLS:-${COLUMNS:-0}}
 [ "$COLS" -gt 0 ] 2>/dev/null || COLS=85
 
 strip() { printf '%b' "$1" | sed $'s/\033\\[[0-9;]*m//g'; }
-# Columns a plain string takes: terminals draw ◷ two wide.
-width() { local t=${1//◷/}; echo $(( 2 * ${#1} - ${#t} )); }
+# Columns a plain string takes: terminals draw ◷ and ⚡ two wide.
+width() { local t=${1//[◷⚡]/}; echo $(( 2 * ${#1} - ${#t} )); }
+
+# A /goal is active: ⚡ at the far left of the first line (the state bar when
+# one shows, else this one).
+GOAL_MARK=""
+[ "${T_GOAL:-0}" = 1 ] && GOAL_MARK="⚡ "
 
 LINE="${DIM}${MODEL}${RESET} ${BAR_COLOR}${BAR}${RESET} ${PCT}%${LIMITS}${CACHE}${SPEND}${UPTIME}"
 
@@ -238,10 +249,11 @@ LINE="${DIM}${MODEL}${RESET} ${BAR_COLOR}${BAR}${RESET} ${PCT}%${LIMITS}${CACHE}
 # amber while the session waits on background work that will resume it, red
 # when it is your move. A long wait label is cut at the pane edge, not wrapped.
 if [ -n "$STATE_BG" ]; then
-  PLAIN=" ${STATE_LABEL}"
+  PLAIN="${GOAL_MARK:- }${STATE_LABEL}"
   while [ "$(width "$PLAIN")" -ge "$COLS" ]; do PLAIN="${PLAIN%?}"; done
   PAD=$(( COLS - 1 - $(width "$PLAIN") ))
   [ "$PAD" -gt 0 ] && PLAIN="$PLAIN$(printf "%${PAD}s" "")"
   printf '%b%s%b\n' "$STATE_BG" "$PLAIN" "$RESET"
+  GOAL_MARK=""
 fi
-printf '%b\n' "$LINE"
+printf '%b%b\n' "${GOAL_MARK:+\033[33m${GOAL_MARK}${RESET}}" "$LINE"

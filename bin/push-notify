@@ -9,7 +9,7 @@
 #
 #   push-notify "eval finished: 0.412 Spearman on 4,978 variants"
 #   push-alert  "training diverged at step 4100 (loss 8.3)"
-#   push-notify "run finished" "custom title"       title defaults to "host · project"
+#   push-notify "run finished" "custom title"       title defaults to the session name
 #   push-notify "end of turn" -p 0                  later options override the preset
 #
 # bin/push-alert is a thin wrapper around this file. Each group key lives in ~/.localrc: it
@@ -18,6 +18,9 @@
 # sourced by non-interactive shells or SLURM jobs, so the key is picked out of the
 # file here; the environment is the fallback. Keys are credentials: never
 # printed, only handed to push through the environment.
+#
+# Every message reads: title = agent session name, first body line = "folder ·
+# host", then the message.
 
 # bin/push-alert re-runs this script with _PUSH_KIND=alert.
 if [ "${_PUSH_KIND:-}" = alert ]; then
@@ -28,7 +31,7 @@ fi
 unset _PUSH_KIND
 
 [[ "$1" == "-h" || "$1" == "--help" ]] && {
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 }
 
@@ -52,13 +55,40 @@ fi
 
 MESSAGE="$1"; shift
 
-# Optional title, then everything else goes to push (-p, -s, -u, ...).
+# The agent session this was sent from, by its name: Claude Code exports
+# CLAUDE_CODE_SESSION_ID and bin/statusline.sh caches the session's name under
+# it; codex exports CODEX_THREAD_ID and keeps thread names in session_index.jsonl.
+# Unnamed sessions fall back to the tmux window, then to the id's first 8 chars.
+session_name() {
+    local id name=""
+    if [ -n "${CLAUDE_CODE_SESSION_ID:-}" ]; then
+        id=${CLAUDE_CODE_SESSION_ID//[^A-Za-z0-9_-]/}
+        name=$(head -1 "$HOME/.cache/claude-state/$id.name" 2>/dev/null)
+        [ "$name" = "${id:0:8}" ] && name=""
+    elif [ -n "${CODEX_THREAD_ID:-}" ]; then
+        id=${CODEX_THREAD_ID//[^A-Za-z0-9_-]/}
+        name=$(grep -F "\"id\":\"$id\"" "${CODEX_HOME:-$HOME/.codex}/session_index.jsonl" 2>/dev/null |
+            tail -1 | sed -n 's/.*"thread_name":"\([^"]*\)".*/\1/p')
+    else
+        return 0
+    fi
+    [ -z "$name" ] && [ -n "${TMUX_PANE:-}" ] &&
+        name=$(tmux display-message -p -t "$TMUX_PANE" '#W' 2>/dev/null)
+    printf '%s\n' "${name:-${id:0:8}}"
+}
+
+# Layout: title = session name (or the given title, or the host outside an
+# agent session); body = "folder · host" on the first line, then the message.
+HOST=$(hostname -s 2>/dev/null || hostname)
+FOLDER=${PWD/#$HOME/\~}
 if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
     TITLE="$1"; shift
 else
-    HOST=$(hostname -s 2>/dev/null || hostname)
-    TITLE="$HOST · $(basename "$PWD")"
+    TITLE=$(session_name)
 fi
+TITLE=${TITLE:-$HOST}
+MESSAGE="$FOLDER · $HOST"$'\n'"$MESSAGE"
+# everything else goes to push (-p, -s, -u, ...)
 
 SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 PUSH="$SELF_DIR/push"

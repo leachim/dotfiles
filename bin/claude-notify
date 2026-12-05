@@ -1,6 +1,6 @@
 #!/bin/bash
 # Push notification wrapper for Claude Code hooks.
-# Adds origin context: hostname, tmux session:window, project dir.
+# push-notify adds the origin: session name as title, then folder and host.
 #
 # Usage:
 #   claude-notify --mark                        (UserPromptSubmit: start the clock)
@@ -71,24 +71,13 @@ fi
 MESSAGE=$(json_str message)
 MESSAGE="${MESSAGE:-$FALLBACK}"
 
-# Where: host, then tmux session:window if this session lives in one.
-HOST=$(hostname -s 2>/dev/null || hostname)
-WHERE="$HOST"
-if [ -n "$TMUX" ] && command -v tmux >/dev/null 2>&1; then
-    if [ -n "$TMUX_PANE" ]; then
-        WIN=$(tmux display-message -p -t "$TMUX_PANE" '#S:#W' 2>/dev/null)
-    else
-        WIN=$(tmux display-message -p '#S:#W' 2>/dev/null)
-    fi
-    [ -n "$WIN" ] && WHERE="$WHERE · $WIN"
-fi
-
-# Which project.
-CWD=$(json_str cwd)
-CWD="${CWD:-$PWD}"
-PROJECT=$(basename "$CWD")
-[ -n "$PROJECT" ] && MESSAGE="$PROJECT — $MESSAGE"
 [ -n "$ELAPSED" ] && MESSAGE="$MESSAGE (${ELAPSED})"
 
+# push-notify lays it out: session name as title, then "folder · host", then
+# the message. It finds the name from the session id and the folder from PWD,
+# so hand it both from the hook's input.
+CWD=$(json_str cwd)
+[ -n "$CWD" ] && cd "$CWD" 2>/dev/null
+[ -n "$SESSION" ] && export CLAUDE_CODE_SESSION_ID="$SESSION"
 # via the Notifications group, so push-route decides which devices get it
-exec ~/.dotfiles/bin/push-notify "$MESSAGE" "CC@$WHERE"
+exec ~/.dotfiles/bin/push-notify "$MESSAGE"
