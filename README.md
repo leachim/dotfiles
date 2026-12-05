@@ -176,7 +176,9 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   `permissions.deny` rules refuse `sudo` and host control, `gh repo delete`,
   and everything in `~/.secrets` except `pushover`, which the push scripts
   read: agy has no exceptions to a deny rule, so the installer denies each
-  other file there by path and shell commands by a regex. After adding a file
+  other file there by path, allows `pushover` (the terminal sandbox hides
+  files outside the workspace otherwise) and denies shell commands that name
+  another `.secrets` path by regex. After adding a file
   to `~/.secrets`, run `script/link` so it gets its rule. `hooks.json`
   carries the Pushover ping for a turn of 60 s or more through
   `bin/claude-notify --agy` (`PreInvocation`/`Stop`); agy has no hook event

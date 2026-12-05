@@ -123,10 +123,14 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # limits except ~/.secrets/pushover, which push-info, push-notify and
 # push-alert read. agy lets deny beat allow and has no exceptions, so instead
 # of the directory each other file in it is denied by absolute path (a "~"
-# target is ignored by the terminal sandbox). A file added to ~/.secrets later
-# is not covered for read_file until this installer runs again (script/link);
-# shell commands are covered at once, by a regex that matches any .secrets path
-# other than pushover.
+# target is ignored by the terminal sandbox). That covers the read tool and
+# sandboxed commands; the sandbox hides files outside the workspace anyway,
+# hence the allow rule for pushover. A file added to ~/.secrets later has no
+# read_file rule until this installer runs again (script/link).
+#
+# Commands that leave the sandbox are covered by regex rules. agy matches a
+# regex rule token by token from the start of the command, so there is one
+# rule per position of a .secrets path other than pushover, up to 12 tokens.
 python3 -I - "$DOTFILES_AGY/settings.json" "$GEMINI_DIR/antigravity-cli/settings.json" <<'EOF' || exit 1
 import json, os, sys
 
@@ -157,10 +161,15 @@ except OSError:
 deny = live.setdefault("permissions", {}).setdefault("deny", [])
 deny[:] = [r for r in deny if ".secrets" not in r]
 deny.extend("read_file(%s/%s)" % (secrets, n) for n in names)
-deny.append(
-    r"command(regex:.*\.secrets($|[^/]|/$|/(p|pu|pus|push|pusho|pushov|pushove)$"
-    r"|/([^p]|p[^u]|pu[^s]|pus[^h]|push[^o]|pusho[^v]|pushov[^e]|pushove[^r]|pushover[\w.-])).*)"
+token = (
+    r".*\.secrets($|[^/]|/$|/(p|pu|pus|push|pusho|pushov|pushove)$"
+    r"|/([^p]|p[^u]|pu[^s]|pus[^h]|push[^o]|pusho[^v]|pushov[^e]|pushove[^r]|pushover[\w.-])).*"
 )
+deny.extend("command(regex:%s)" % " ".join([".*"] * i + [token]) for i in range(12))
+allow = live["permissions"].setdefault("allow", [])
+grant = "read_file(%s/pushover)" % secrets
+if grant not in allow:
+    allow.append(grant)
 
 if json.dumps(live, sort_keys=True) != before:
     tmp = live_path + ".tmp"
