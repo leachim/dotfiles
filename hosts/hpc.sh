@@ -16,9 +16,18 @@ export XDG_CONFIG_HOME="$HOME/.config"
 # not hardlink across filesystems and copied every wheel into each venv: 11 venvs
 # took 37 GB / 300k inodes of the 50 GB / 500k /vast quota. Cache and venvs on the
 # same filesystem share files via hardlinks (~15 GB deduplicated). Deleting cache
-# entries frees nothing while a venv still links them, so `uv cache prune` is safe.
+# entries frees nothing while a venv still links them, but it does break sharing:
+# venvs built later get fresh copies instead of links to what the pruned cache held.
 export UV_CACHE_DIR="$HOME/.cache/uv"
 export UV_LINK_MODE=hardlink
+
+# Bytecode off $HOME (2026-12-05): .pyc files and __pycache__ dirs were ~27k of the
+# 500k /vast inode quota. Python >= 3.8 then reads and writes bytecode only under this
+# prefix. On iopsstor, not ritom: many ranks reading small files at import is fine on
+# Lustre; purged files are simply recompiled on the next import.
+if [ -d "/iopsstor/scratch/cscs/$USER" ]; then
+    export PYTHONPYCACHEPREFIX="/iopsstor/scratch/cscs/$USER/CACHE/pycache"
+fi
 
 # GPU
 alias nsmi="nvidia-smi"
