@@ -104,9 +104,12 @@ job scripts, configuration and documentation in the Git checkout.
 Use the repository's `results/`, `splits/` and `logs/` links for their respective
 outputs. On Clariden and Daint each project has its own folders: `Results/<project>` and
 `Data/<project>` under `/ritom/scratch/cscs/$USER` and `/iopsstor/scratch/cscs/$USER`
-(`<project>` is the lowercased repo name). Codex can write only to these and to what the
-repo links point at; it cannot create a missing one, so report that instead of writing
-elsewhere. Verify the physical destination with `realpath` before a download, data build
+(`<project>` is the lowercased repo name); data used by several projects goes in
+`Data/shared/<dataset>`. Output and data folders in a repo (`results`, `logs`, `splits`,
+`runs`, `wandb`, `data`) are symlinks into these folders, never real directories in `$HOME`
+and never tracked in Git; ignore them as `/logs`, since `logs/` does not match a symlink.
+Codex can write only to these and to what the repo links point at; it cannot create a
+missing one, so report that instead of writing elsewhere. Verify the physical destination with `realpath` before a download, data build
 or job submission. A repository-relative path such as `artifacts/<run>/` is suitable
 only when it resolves onto ritom or iopsstor. If the destination is unavailable or
 read-only, report the blocker before writing data elsewhere. Iopsstor scratch deletes

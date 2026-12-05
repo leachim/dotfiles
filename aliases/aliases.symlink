@@ -145,8 +145,8 @@ no_sandbox_on_mac () {
     fi
 }
 # The project's data folders on ritom and iopsstor scratch, one per line: what
-# the repo's results/splits/logs/data/artifacts links point at, and
-# Results/<name>, Data/<name> on both plus iopsstor/<name>, where <name> is the
+# the repo's results/splits/logs/data/runs/wandb/artifacts links point at, and
+# Results/<name>, Data/<name> on both, where <name> is the
 # lowercased repo directory name. Only existing directories strictly below the
 # two scratch roots, and none with a dot in the path (codex's -c key syntax
 # splits on dots). Alps only (Clariden, Daint: CLUSTER_NAME is set by CSCS);
@@ -157,10 +157,10 @@ codex_project_dirs () {
     root=$(git rev-parse --show-toplevel 2> /dev/null || pwd)
     name=$(basename "$root" | tr '[:upper:]' '[:lower:]')
     {
-        for l in results splits logs data artifacts outputs; do
+        for l in results splits logs data runs wandb artifacts outputs; do
             [ -L "$root/$l" ] && readlink -f "$root/$l"
         done
-        for d in "$r/Results/$name" "$r/Data/$name" "$i/Results/$name" "$i/Data/$name" "$i/$name"; do
+        for d in "$r/Results/$name" "$r/Data/$name" "$i/Results/$name" "$i/Data/$name"; do
             [ -d "$d" ] && readlink -f "$d"
         done
     } | while IFS= read -r d; do
