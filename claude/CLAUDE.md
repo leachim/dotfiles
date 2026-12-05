@@ -185,7 +185,7 @@ explicitly approved it.
 Pushover reaches my phone, so send something only when it is worth interrupting me for.
 There are three levels:
 
-- **Info** (`push-info`, priority 0, silent in quiet hours): low-key — what the end-of-turn hook
+- **Info** (`push-info`, priority 0, no sound): low-key — what the end-of-turn hook
   sends. Use it yourself only when I ask for a heads-up on something minor.
 - **Notification** (`push-notify`, priority 1): a task result I should look at — a long job or
   run finished, a result is in, a result changes what I do next.

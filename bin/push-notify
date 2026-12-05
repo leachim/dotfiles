@@ -2,7 +2,8 @@
 # Pushover message at one of three levels:
 #
 #   push-info    low-key: end-of-turn pings, things to read later.
-#                Group PUSHOVER_NOTIFICATIONS, priority 0 (normal, silent in quiet hours).
+#                Group PUSHOVER_NOTIFICATIONS, priority 0 (normal, silent in quiet hours),
+#                sound "none" (no tone).
 #   push-notify  task results worth a look: a run finished, a result is in.
 #                Group PUSHOVER_NOTIFICATIONS, priority 1 (high, sounds in quiet hours).
 #   push-alert   emergencies only: a job failed or diverged, an allocation is about to
@@ -30,13 +31,13 @@
 PRESET=()
 case "${_PUSH_KIND:-}" in
     alert) NAME=push-alert  GROUP_VAR=PUSHOVER_ALERTS        PRIORITY=2 PRESET=(-s vibrate) ;;
-    info)  NAME=push-info   GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=0 ;;
+    info)  NAME=push-info   GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=0 PRESET=(-s none) ;;
     *)     NAME=push-notify GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=1 ;;
 esac
 unset _PUSH_KIND
 
 [[ "$1" == "-h" || "$1" == "--help" ]] && {
-    sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 }
 

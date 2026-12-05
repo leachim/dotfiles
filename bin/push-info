@@ -1,4 +1,4 @@
 #!/bin/bash
-# Low-key Pushover message: group PUSHOVER_NOTIFICATIONS, priority 0 (silent in
-# quiet hours). Everything lives in bin/push-notify; see push-notify --help.
+# Low-key Pushover message: group PUSHOVER_NOTIFICATIONS, priority 0, sound none
+# (no tone). Everything lives in bin/push-notify; see push-notify --help.
 _PUSH_KIND=info exec "$(cd "$(dirname "$0")" && pwd)/push-notify" "$@"
