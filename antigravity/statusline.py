@@ -4,13 +4,14 @@ agy runs this on every state change (at most every 300 ms, 5 s limit) with the
 session state as JSON on stdin and shows what it prints; see statusLine in
 antigravity/settings.json and https://antigravity.google/docs/cli/statusline.
 
-  ~/novell main · Fix the loader · working
-  Gemini 4 Neon (High) ##-------- 14% | 7d 93% ◷ 92% | $0.42 ↑88k ↓61k | up 5m
+  ⚡ ~/novell main · Fix the loader · working
+  Gemini 4 Neon (High) ##-------- 14% | 5h 92% ◷ 4h23m | 7d 97% ◷ 99% | ↑21k ↓2k | up 5m
 
-Line 1: path and git branch (bin/claude-footer), conversation title, agent
-state unless idle. Line 2: model, context bar, each quota bucket's share left
-and time to its reset, session cost and tokens, uptime of this agy process.
-A red bar sits on top while a tool call waits for approval.
+Line 1: ⚡ while a /goal is active, path and git branch (bin/claude-footer),
+conversation title, agent state unless idle. Line 2: model, context bar, the
+5h and weekly quota of the model's family with the share left and the time to
+the reset, session cost and tokens, uptime of this agy process. A red bar sits
+on top while a tool call waits for approval.
 """
 
 import json
@@ -51,14 +52,13 @@ def workspace(cwd):
         return os.path.basename(cwd) or cwd
 
 
-def quota(bucket_id, bucket):
+def quota(label, bucket):
     """One quota bucket: share left, then time left (weekly: share of the week).
 
-    Orange at 20% left and red at 10%; a weekly bucket is yellow once the quota
-    left falls more than 5 points below the week left, any other from 30%.
+    Orange at 20% left and red at 10%; the weekly bucket is yellow once the
+    quota left falls more than 5 points below the week left, any other from 30%.
     """
-    label = bucket_id.replace("gemini-", "")
-    weekly = "week" in label
+    weekly = label == "weekly"
     if weekly:
         label = "7d"
     fraction = bucket.get("remaining_fraction")
@@ -81,6 +81,50 @@ def quota(bucket_id, bucket):
     if left <= 20:
         color = RED if left <= 10 else ORANGE
     return f"{color}{value}{RESET}"
+
+
+def goal_active(session, transcript):
+    """Whether a /goal is running, from the conversation transcript.
+
+    A prompt that starts with /goal sets one; the model ends it by writing
+    <!-- GOAL_COMPLETE --> or <!-- GOAL_CANCELLED --> in a reply (the prompt's
+    own metadata quotes both markers, so only replies count). Only the bytes
+    added since the last refresh are read: "<offset> <0|1>" is kept per session.
+    """
+    path = Path(transcript)
+    if not path.exists():
+        # the payload names antigravity/ where the CLI writes antigravity-cli/
+        path = Path(transcript.replace("/.gemini/antigravity/", "/.gemini/antigravity-cli/"))
+    state_file = STATE_DIR / f"{session}.goal"
+    try:
+        offset, active = (int(v) for v in state_file.read_text().split())
+    except (OSError, ValueError):
+        offset, active = 0, 0
+    try:
+        size = path.stat().st_size
+        if size < offset:
+            offset, active = 0, 0
+        if size == offset:
+            return bool(active)
+        with path.open("rb") as f:
+            f.seek(offset)
+            data = f.read(size - offset)
+    except OSError:
+        return bool(active)
+    # a last line without its newline is still being written: leave it
+    data = data[: data.rfind(b"\n") + 1]
+    for line in data.splitlines():
+        if b'"type":"USER_INPUT"' in line:
+            if b'"content":"<USER_REQUEST>\\n/goal' in line:
+                active = 1
+        elif b'"type":"PLANNER_RESPONSE"' in line:
+            if b"<!-- GOAL_COMPLETE -->" in line or b"<!-- GOAL_CANCELLED -->" in line:
+                active = 0
+    try:
+        state_file.write_text(f"{offset + len(data)} {active}\n")
+    except OSError:
+        pass
+    return bool(active)
 
 
 def agy_pid():
@@ -152,9 +196,12 @@ def render(state):
         color = RED if pct >= 90 else YELLOW if pct >= 70 else GREEN
         stats[0] += f" {color}{'#' * filled}{'-' * (10 - filled)}{RESET} {pct}%"
 
+    # Buckets are "<family>-5h" and "<family>-weekly": gemini for Google's
+    # models, 3p for the others. Only the current model's family is shown.
+    family = "gemini-" if "gemini" in label.lower() else "3p-"
     for bucket_id, bucket in sorted((state.get("quota") or {}).items()):
-        if isinstance(bucket, dict) and not bucket.get("disabled"):
-            shown = quota(bucket_id, bucket)
+        if bucket_id.startswith(family) and isinstance(bucket, dict) and not bucket.get("disabled"):
+            shown = quota(bucket_id[len(family):], bucket)
             if shown:
                 stats.append(shown)
 
@@ -174,8 +221,9 @@ def render(state):
     if state.get("tool_confirmation_pending"):
         width = state.get("terminal_width") or 85
         lines.append(f"\033[97;41m{' ● needs you'.ljust(max(1, width - 1))[: width - 1]}{RESET}")
-    if detail:
-        lines.append(" · ".join(detail))
+    goal = session and state.get("transcript_path") and goal_active(session, state["transcript_path"])
+    if detail or goal:
+        lines.append((f"{YELLOW}⚡{RESET} " if goal else "") + " · ".join(detail))
     lines.append(" | ".join(stats))
     return "\n".join(lines)
 
