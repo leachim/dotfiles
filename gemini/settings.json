@@ -1,0 +1,46 @@
+{
+  "privacy": {
+    "usageStatisticsEnabled": false
+  },
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "turn-clock",
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --gemini --mark",
+            "timeout": 5000,
+            "description": "Start the turn clock for the end-of-turn Pushover ping"
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "turn-done-ping",
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --gemini --min-seconds 60 \"Task completed\"",
+            "timeout": 10000,
+            "description": "Pushover ping after a turn of 60 s or more"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "name": "needs-input-ping",
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --gemini \"Awaiting your approval\"",
+            "timeout": 10000,
+            "description": "Pushover ping for an approval prompt, a question or a plan to approve"
+          }
+        ]
+      }
+    ]
+  }
+}

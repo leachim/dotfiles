@@ -1,6 +1,7 @@
 #!/bin/bash
-# Pushover pings from Claude Code and codex hooks. push-info / push-notify lay
-# them out: session name as title, then "folder · host", then the message.
+# Pushover pings from Claude Code, codex and Gemini CLI hooks. push-info /
+# push-notify lay them out: session name as title, then "folder · host", then
+# the message.
 #
 # Usage (Claude Code; add --codex for codex's hooks of the same name):
 #   claude-notify --mark                     UserPromptSubmit: start the turn clock
@@ -17,6 +18,17 @@
 #                                            seconds (default 20)
 #   claude-notify --answered                 PostToolUse on the same tools
 #   claude-notify --failure                  StopFailure: the turn ended on an error
+#
+# Gemini CLI (--gemini, see gemini/settings.json) has other event names and no
+# async hooks:
+#   claude-notify --gemini --mark                             BeforeAgent
+#   claude-notify --gemini --min-seconds 60 "Task completed"  AfterAgent
+#   claude-notify --gemini "Awaiting your approval"           Notification: an
+#                                            approval prompt, a question (ask_user)
+#                                            or a plan to approve (exit_plan_mode)
+# It waits for every hook and parses whatever one prints, on stderr too, so
+# with --gemini nothing is printed, the push is sent in the background and the
+# exit status is always 0 (2 from AfterAgent would make gemini retry the turn).
 #
 # The hook's own `message` field wins over the argument when present.
 #
@@ -40,6 +52,7 @@ while [ $# -gt 0 ]; do
         --answered)    MODE=answered; shift ;;
         --failure)     MODE=failure; shift ;;
         --codex)       AGENT=codex; shift ;;
+        --gemini)      AGENT=gemini; exec 2>/dev/null; shift ;;
         --goal)        GOAL_CHECK=1; shift ;;
         --min-seconds) MIN_SECONDS="$2"; shift 2 ;;
         *)             break ;;
@@ -139,7 +152,15 @@ case "$MODE" in
         fi
         # codex's PermissionRequest names the tool awaiting approval
         TOOL=$(json_str tool_name)
-        [ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL" ;;
+        [ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL"
+        # gemini's Notification carries the kind of prompt in details.type; its
+        # message ("Tool <title> requires execution") names the tool otherwise.
+        if [ "$AGENT" = gemini ]; then
+            case "$INPUT" in
+                *'"type":"ask_user"'*)       MESSAGE="Asking you a question" ;;
+                *'"type":"exit_plan_mode"'*) MESSAGE="Plan ready for your approval" ;;
+            esac
+        fi ;;
 esac
 
 # The layout needs the session id (for its name) and the folder (from PWD).
@@ -148,6 +169,11 @@ CWD=$(json_str cwd)
 if [ "$AGENT" = codex ]; then
     unset CLAUDE_CODE_SESSION_ID
     [ -n "$SESSION" ] && export CODEX_THREAD_ID="$SESSION"
+elif [ "$AGENT" = gemini ]; then
+    unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID
+    [ -n "$SESSION" ] && export GEMINI_SESSION_ID="$SESSION"
+    ~/.dotfiles/bin/$LEVEL "$MESSAGE" > /dev/null 2>&1 &
+    exit 0
 else
     [ -n "$SESSION" ] && export CLAUDE_CODE_SESSION_ID="$SESSION"
 fi

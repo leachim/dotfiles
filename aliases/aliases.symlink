@@ -132,8 +132,8 @@ secrets() {
 }
 
 # AI_AGENT names the tool driving this shell; hosts/*.sh read it to skip slow
-# cluster init. Claude Code sets its own identifier, codex and opencode do not,
-# so these wrappers name them.
+# cluster init. Claude Code sets its own identifier, codex, opencode and gemini
+# do not, so these wrappers name them.
 #
 # opencode has no OS sandbox, so it refuses to run on macOS, where
 # agents are confined to the directory they start in.
@@ -199,6 +199,16 @@ opencode() (
     secrets opencode
     AI_AGENT=opencode command opencode "$@"
 )
+
+# Gemini CLI is set up on Linux only (gemini/install.sh): no sandbox is
+# configured for it, so like opencode it does not run on macOS.
+gemini() {
+    if [ "$(uname -s)" = Darwin ]; then
+        echo "gemini: not set up on macOS -- no sandbox is configured for it. Use claude or codex." >&2
+        return 1
+    fi
+    AI_AGENT=gemini command gemini "$@"
+}
 
 # Launch Claude Code with per-host tweaks (both set in hosts/hostnames/clariden.sh
 # for Clariden and Daint; unset elsewhere, so claude runs plain):

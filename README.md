@@ -32,13 +32,14 @@ Bootstrap will prompt you for:
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
    - Each automation in `automations/` (hourly launchd agents; macOS only), one prompt per automation
    - opencode config (Linux only)
+   - Gemini CLI and its config (Linux only)
    - pixi
    - GitHub CLI (gh)
 
 ## Updating
 
 After pulling on a machine that is already set up, run `script/link`. It refreshes
-the `*.symlink` files and re-runs the claude/codex/opencode/ghostty/hammerspoon config linkers, so new
+the `*.symlink` files and re-runs the claude/codex/opencode/gemini/ghostty/hammerspoon config linkers, so new
 files in this repo (a new skill, a new config) get linked. It is idempotent and
 installs no packages. On macOS it also refreshes the Claude Code and codex managed
 sandbox settings: when the tracked copy has changed it prints the diff and asks for sudo.
@@ -65,6 +66,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── claude/            Claude Code config (CLAUDE.md, settings.json, accounts/ seeds)
 ├── codex/             Codex CLI config (config.toml)
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
+├── gemini/            Gemini CLI installer and config (settings.json, policies; Linux only)
 ├── docker/            Docker aliases (*.zsh, auto-sourced)
 ├── functions/         Autoloaded zsh functions and completions
 ├── gh/                GitHub CLI installer (Linux; macOS uses Brewfile)
@@ -77,7 +79,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── automations/       launchd agents, one folder each with its own install.sh (macOS)
 │   ├── mail-trash-read/        Marks empty messages in Mail's trash as read (hourly at :56)
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
-├── bun/               Bun runtime, gemini-cli, codex
+├── bun/               Bun runtime, codex
 ├── pixi/              pixi installer
 ├── ruby/              Ruby/RVM config
 ├── rust/              Rust install via rustup
@@ -139,9 +141,9 @@ Each `*/install.sh` is run by `script/install` with an interactive prompt. They 
 
 ### AI coding tools
 
-Three CLIs are configured here: Claude Code (`claude/`), Codex (`codex/`) and
-opencode (`opencode/`). Each has its own `install.sh` that installs
-the CLI if missing and symlinks config out of this repo.
+Four CLIs are configured here: Claude Code (`claude/`), Codex (`codex/`),
+opencode (`opencode/`) and Gemini CLI (`gemini/`). Each has its own `install.sh`
+that installs the CLI if missing and symlinks config out of this repo.
 
 On macOS, agents may write only inside the directory they were started in, so an
 agent can edit this repo only when started in `~/.dotfiles`. Network access is
@@ -163,11 +165,24 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   which rejects full-access sandbox modes however codex is launched.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.
+- Gemini CLI is set up on Linux only, with no sandbox configured; macOS is
+  handled as for opencode. `gemini/install.sh` installs `@google/gemini-cli`
+  (bun where it runs, else npm) and links `settings.json`, `GEMINI.md` and
+  `policies/dotfiles.toml` into `~/.gemini`. The policy file denies tool calls
+  that name a `.secrets` path, `sudo` and host control, and `gh repo delete`.
+  `settings.json` carries the Pushover hooks through `bin/claude-notify
+  --gemini`: a turn of 60 s or more (`BeforeAgent`/`AfterAgent`) and every
+  approval prompt, question or plan approval (`Notification`). Gemini rewrites
+  `settings.json` through the link when a setting is changed in its TUI (the
+  auth method included), which shows up as a diff here. A Mac that got
+  `gemini` from the old `bun/packages.txt` entry keeps the binary until
+  `bun remove -g @google/gemini-cli`.
 
-Claude Code, Codex and opencode share one set of instructions. `claude/CLAUDE.md`
-is the single source, linked to `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` and
-`~/.config/opencode/AGENTS.md`, so the personality and safety rules cannot drift
-apart. Edit that one file to change all three.
+Claude Code, Codex, opencode and Gemini CLI share one set of instructions.
+`claude/CLAUDE.md` is the single source, linked to `~/.claude/CLAUDE.md`,
+`~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`,
+so the personality and safety rules cannot drift apart. Edit that one file to
+change all four.
 
 Only config files are linked, never whole tool directories. `~/.codex` is ~945MB
 of installed packages, auth tokens and session history, so just `config.toml` is
@@ -202,6 +217,7 @@ it to skip slow cluster module loads. It does not gate credentials — see
 | Claude Code | `claude-code_<version>_agent` | Claude Code itself; its own value wins over any `env` in settings |
 | Codex | `codex` | `codex()` wrapper, plus `shell_environment_policy` in `codex/config.toml` |
 | opencode | `opencode` | `opencode()` wrapper in `aliases/aliases.symlink` |
+| Gemini CLI | `gemini` | `gemini()` wrapper in `aliases/aliases.symlink` |
 
 The checks test whether `AI_AGENT` is set at all, not for one specific value,
 because the tools name themselves differently. Set `AI_AGENT=0` to force the
@@ -255,7 +271,7 @@ secrets openrouter      # just that one
 | `~/.secrets/github` | nothing — drop it once `gh auth login` is in use |
 
 Each wrapper names only the services its tool needs, so no tool sees another
-tool's keys. All three agent configs deny read access to `.secrets` and leave `.env`
+tool's keys. All four agent configs deny read access to `.secrets` and leave `.env`
 readable, so job environment variables can be wired up; opencode denies `.env` out of
 the box, so `opencode.jsonc` allows it back explicitly.
 
@@ -274,6 +290,8 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | macOS defaults | Yes | -- |
 | Claude Code | Yes | Yes |
 | Codex CLI | Yes | Yes |
+| opencode | -- | Yes |
+| Gemini CLI | -- | Yes |
 
 ## Prerequisites
 

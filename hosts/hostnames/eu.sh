@@ -32,7 +32,7 @@ if [ -n "$BASH_VERSION" ]; then
 fi
 
 # Loads GEMINI_API_KEY from ~/.secrets/gemini for this one process.
-gemini-api() ( secrets gemini; command gemini "$@" )
+gemini-api() ( secrets gemini; gemini "$@" )
 
 _dotfiles_is_login_shell=false
 if [ -n "$BASH_VERSION" ]; then
@@ -59,8 +59,8 @@ devmods() {
 # Skip heavy cluster initialization for AI agents
 # Module loads can hang if cluster services are slow/unresponsive
 # Any non-empty AI_AGENT means an agent is driving this shell. Each tool sets its
-# own name -- Claude Code its own identifier, "codex" and "opencode" from the
-# wrappers in aliases/aliases.symlink -- so test for "set at all", never for one
+# own name -- Claude Code its own identifier, "codex", "opencode" and "gemini"
+# from the wrappers in aliases/aliases.symlink -- so test for "set at all", never for one
 # specific value. Set AI_AGENT=0 to force the human path.
 if [ -z "$AI_AGENT" ] || [ "$AI_AGENT" = "0" ]; then
     [ -f /etc/profile.d/lmod.sh ] && source /etc/profile.d/lmod.sh
