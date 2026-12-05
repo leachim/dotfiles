@@ -1,14 +1,22 @@
 #!/bin/bash
-# Push notification wrapper for Claude Code and codex hooks.
-# push-info (priority 0) adds the origin: session name as title, then folder and host.
+# Pushover pings from Claude Code and codex hooks. push-info / push-notify lay
+# them out: session name as title, then "folder · host", then the message.
 #
-# Usage:
-#   claude-notify --mark                        (UserPromptSubmit: start the clock)
-#   claude-notify --min-seconds 60 "Done"       (Stop: notify only for long turns)
-#   claude-notify "Awaiting your input"         (Notification: always notify)
-#   claude-notify --goal                        (Stop: a goal reached this turn, once)
-#   claude-notify --codex ...                   (the same from codex's hooks: Stop,
-#                                                PermissionRequest, UserPromptSubmit)
+# Usage (Claude Code; add --codex for codex's hooks of the same name):
+#   claude-notify --mark                     UserPromptSubmit: start the turn clock
+#   claude-notify --min-seconds 60 --goal "Task completed"
+#                                            Stop: a goal that was reached, failed or
+#                                            paused this turn (push-notify, once per
+#                                            event); else a turn of 60 s or more
+#                                            (push-info)
+#   claude-notify "Awaiting your input"      Notification / PermissionRequest
+#   claude-notify --ask                      PreToolUse on a question tool
+#                                            (AskUserQuestion, ExitPlanMode, codex's
+#                                            request_user_input): ping if still
+#                                            unanswered after CLAUDE_NOTIFY_ASK_DELAY
+#                                            seconds (default 20)
+#   claude-notify --answered                 PostToolUse on the same tools
+#   claude-notify --failure                  StopFailure: the turn ended on an error
 #
 # The hook's own `message` field wins over the argument when present.
 #
@@ -19,15 +27,20 @@
 # (/clear, resume, compact), so nothing is sent. One push per real turn, at most.
 
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/claude-notify-$(id -u)"
+ASK_DELAY="${CLAUDE_NOTIFY_ASK_DELAY:-20}"
 
 MODE=notify
 AGENT=claude
+GOAL_CHECK=""
 MIN_SECONDS="${CLAUDE_NOTIFY_MIN_SECONDS:-0}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --mark)        MODE=mark; shift ;;
+        --ask)         MODE=ask; shift ;;
+        --answered)    MODE=answered; shift ;;
+        --failure)     MODE=failure; shift ;;
         --codex)       AGENT=codex; shift ;;
-        --goal)        MODE=goal; shift ;;
+        --goal)        GOAL_CHECK=1; shift ;;
         --min-seconds) MIN_SECONDS="$2"; shift 2 ;;
         *)             break ;;
     esac
@@ -42,7 +55,7 @@ INPUT=""
 json_str() {
     [ -n "$INPUT" ] || return 0
     if command -v jq >/dev/null 2>&1; then
-        printf '%s' "$INPUT" | jq -r --arg k "$1" '.[$k] // empty' 2>/dev/null
+        printf '%s' "$INPUT" | jq -r --arg k "$1" '.[$k] // empty | strings' 2>/dev/null
     else
         printf '%s' "$INPUT" | tr -d '\n' |
             sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
@@ -52,51 +65,84 @@ json_str() {
 SESSION=$(json_str session_id)
 SESSION="${SESSION//[^A-Za-z0-9_-]/}"          # it lands in a path; keep it boring
 MARK="$STATE_DIR/${SESSION:-nosession}.start"
+ASKED="$STATE_DIR/${SESSION:-nosession}.ask"
+mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
 
-if [ "$MODE" = mark ]; then
-    mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
-    date +%s > "$MARK" 2>/dev/null
-    # opportunistic sweep so abandoned sessions do not accumulate
-    find "$STATE_DIR" -maxdepth 1 \( -name '*.start' -o -name '*.goal' \) -mtime +1 -delete 2>/dev/null
-    exit 0
-fi
+case "$MODE" in
+    mark)
+        date +%s > "$MARK" 2>/dev/null
+        rm -f "$ASKED" 2>/dev/null
+        # opportunistic sweep so abandoned sessions do not accumulate
+        find "$STATE_DIR" -maxdepth 1 \( -name '*.start' -o -name '*.goal' -o -name '*.ask' \) \
+            -mtime +1 -delete 2>/dev/null
+        exit 0 ;;
+    answered)
+        rm -f "$ASKED" 2>/dev/null
+        exit 0 ;;
+esac
 
-# --goal (Stop, async): a goal reached in this turn is a result worth a look,
-# so it goes out as push-notify (priority 1), once per goal. Claude Code writes
-# its goal verdict while the turn stops, hence the short wait.
-GOAL=""
-if [ "$MODE" = goal ]; then
-    [ "$AGENT" = claude ] && sleep 5
-    GOAL=$(python3 -I ~/.dotfiles/bin/agent-goal-done "$AGENT" "${SESSION:-nosession}" \
-        "$(json_str transcript_path)" "$STATE_DIR" 2>/dev/null)
-    [ -n "$GOAL" ] || exit 0
-fi
-
-ELAPSED=""
-if [ "$MIN_SECONDS" -gt 0 ] 2>/dev/null; then
-    [ -r "$MARK" ] || exit 0                    # no user turn -> /clear, resume, compact
-    START=$(cat "$MARK" 2>/dev/null)
-    rm -f "$MARK" 2>/dev/null                   # consume: one push per turn, at most
-    case "$START" in ''|*[!0-9]*) exit 0 ;; esac
-    SECS=$(( $(date +%s) - START ))
-    [ "$SECS" -lt "$MIN_SECONDS" ] && exit 0
-    if   [ "$SECS" -ge 3600 ]; then ELAPSED=$(printf '%dh%02dm' $((SECS/3600)) $((SECS%3600/60)))
-    elif [ "$SECS" -ge 60 ];   then ELAPSED=$(printf '%dm%02ds' $((SECS/60)) $((SECS%60)))
-    else                            ELAPSED="${SECS}s"; fi
-fi
-
+LEVEL=push-info
 MESSAGE=$(json_str message)
 MESSAGE="${MESSAGE:-$FALLBACK}"
-[ -n "$GOAL" ] && MESSAGE="Goal achieved: $GOAL"
-# codex's PermissionRequest names the tool awaiting approval
-TOOL=$(json_str tool_name)
-[ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL"
 
-[ -n "$ELAPSED" ] && MESSAGE="$MESSAGE (${ELAPSED})"
+case "$MODE" in
+    ask)
+        # Remember the pending question, wait, and ping only if it is still the
+        # pending one: --answered (PostToolUse) or a new prompt (--mark) clears it.
+        ID=$(json_str tool_use_id); ID=${ID:-$$}
+        printf '%s\n' "$ID" > "$ASKED" 2>/dev/null
+        sleep "$ASK_DELAY"
+        [ "$(cat "$ASKED" 2>/dev/null)" = "$ID" ] || exit 0
+        rm -f "$ASKED" 2>/dev/null
+        case "$(json_str tool_name)" in
+            ExitPlanMode) MESSAGE="Plan ready for your approval" ;;
+            *)            MESSAGE="Asking you a question" ;;
+        esac ;;
+    failure)
+        # StopFailure: `error` is a category (rate_limit, server_error, ...),
+        # `error_details` the text when there is one.
+        LEVEL=push-notify
+        MESSAGE="Stopped on an error: $(json_str error)"
+        DETAILS=$(json_str error_details | tr '\n' ' ' | cut -c1-140)
+        [ -n "$DETAILS" ] && MESSAGE="$MESSAGE — $DETAILS" ;;
+    notify)
+        # Read the turn clock first: the goal check below may wait.
+        ELAPSED="" LONG=""
+        if [ "$MIN_SECONDS" -gt 0 ] 2>/dev/null && [ -r "$MARK" ]; then
+            START=$(cat "$MARK" 2>/dev/null)
+            rm -f "$MARK" 2>/dev/null           # consume: one push per turn, at most
+            case "$START" in
+                ''|*[!0-9]*) ;;
+                *)  SECS=$(( $(date +%s) - START ))
+                    if [ "$SECS" -ge "$MIN_SECONDS" ]; then
+                        LONG=1
+                        if   [ "$SECS" -ge 3600 ]; then ELAPSED=$(printf '%dh%02dm' $((SECS/3600)) $((SECS%3600/60)))
+                        elif [ "$SECS" -ge 60 ];   then ELAPSED=$(printf '%dm%02ds' $((SECS/60)) $((SECS%60)))
+                        else                            ELAPSED="${SECS}s"; fi
+                    fi ;;
+            esac
+        fi
+        # A goal reached, failed or paused this turn replaces the turn ping:
+        # push-notify, once per event. Claude Code writes its goal verdict while
+        # the turn stops, hence the short wait.
+        GOAL=""
+        if [ -n "$GOAL_CHECK" ]; then
+            [ "$AGENT" = claude ] && sleep 5
+            GOAL=$(python3 -I ~/.dotfiles/bin/agent-goal-done "$AGENT" "${SESSION:-nosession}" \
+                "$(json_str transcript_path)" "$STATE_DIR" 2>/dev/null)
+        fi
+        if [ -n "$GOAL" ]; then
+            LEVEL=push-notify; MESSAGE="$GOAL"
+        elif [ "$MIN_SECONDS" -gt 0 ] 2>/dev/null; then
+            [ -n "$LONG" ] || exit 0           # short turn, or no user turn at all
+            MESSAGE="$MESSAGE ($ELAPSED)"
+        fi
+        # codex's PermissionRequest names the tool awaiting approval
+        TOOL=$(json_str tool_name)
+        [ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL" ;;
+esac
 
-# push-info lays it out: session name as title, then "folder · host", then
-# the message. It finds the name from the session id and the folder from PWD,
-# so hand it both from the hook's input.
+# The layout needs the session id (for its name) and the folder (from PWD).
 CWD=$(json_str cwd)
 [ -n "$CWD" ] && cd "$CWD" 2>/dev/null
 if [ "$AGENT" = codex ]; then
@@ -107,6 +153,4 @@ else
 fi
 # via the Notifications group, so push-route decides which devices get it.
 # No stdout: codex reads a Stop hook's output as its decision.
-LEVEL=push-info
-[ -n "$GOAL" ] && LEVEL=push-notify
 exec ~/.dotfiles/bin/$LEVEL "$MESSAGE" > /dev/null

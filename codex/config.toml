@@ -45,10 +45,11 @@ GIT_CONFIG_VALUE_1 = "!gh auth git-credential"
 "gpt-5.3-codex" = "gpt-5.4"
 "gpt-5.4" = "gpt-5.6-terra"
 
-# Pushover pings, as in claude/settings.json: when a turn of 60 s or more ends,
-# when a /goal is achieved, and when codex asks for approval. bin/claude-notify --codex sends them via
-# push-info. Codex has no hook for "waiting on a question" (request_user_input).
-# Codex runs non-managed hooks only once they are trusted with /hooks.
+# Pushover pings via bin/claude-notify --codex, as in claude/settings.json:
+# a /goal achieved, blocked or limited, else a turn of 60 s or more (Stop); an
+# approval prompt (PermissionRequest); a question still unanswered after 20 s
+# (request_user_input, through PreToolUse/PostToolUse). Codex runs non-managed
+# hooks only once they are trusted with /hooks.
 [[hooks.UserPromptSubmit]]
 [[hooks.UserPromptSubmit.hooks]]
 type = "command"
@@ -58,13 +59,22 @@ timeout = 5
 [[hooks.Stop]]
 [[hooks.Stop.hooks]]
 type = "command"
-command = '~/.dotfiles/bin/claude-notify --codex --min-seconds 60 "Task completed"'
+command = '~/.dotfiles/bin/claude-notify --codex --min-seconds 60 --goal "Task completed"'
 async = true
 
-[[hooks.Stop.hooks]]
+[[hooks.PreToolUse]]
+matcher = "^request_user_input"
+[[hooks.PreToolUse.hooks]]
 type = "command"
-command = "~/.dotfiles/bin/claude-notify --codex --goal"
+command = "~/.dotfiles/bin/claude-notify --codex --ask"
 async = true
+
+[[hooks.PostToolUse]]
+matcher = "^request_user_input"
+[[hooks.PostToolUse.hooks]]
+type = "command"
+command = "~/.dotfiles/bin/claude-notify --codex --answered"
+timeout = 5
 
 [[hooks.PermissionRequest]]
 [[hooks.PermissionRequest.hooks]]

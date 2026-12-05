@@ -99,12 +99,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.dotfiles/bin/claude-notify --min-seconds 60 \"Task completed\"",
-            "async": true
-          },
-          {
-            "type": "command",
-            "command": "~/.dotfiles/bin/claude-notify --goal",
+            "command": "~/.dotfiles/bin/claude-notify --min-seconds 60 --goal \"Task completed\"",
             "async": true
           },
           {
@@ -118,6 +113,11 @@
       {
         "matcher": "",
         "hooks": [
+          {
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --failure",
+            "async": true
+          },
           {
             "type": "command",
             "command": "~/.dotfiles/bin/claude-state idle"
@@ -168,6 +168,11 @@
           {
             "type": "command",
             "command": "~/.dotfiles/bin/claude-state ask"
+          },
+          {
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --ask",
+            "async": true
           }
         ]
       }
@@ -181,6 +186,15 @@
             "command": "~/.dotfiles/bin/claude-state resume"
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion|ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --answered"
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -190,6 +204,15 @@
           {
             "type": "command",
             "command": "~/.dotfiles/bin/claude-state resume"
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion|ExitPlanMode",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --answered"
           }
         ]
       }

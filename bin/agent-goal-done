@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""agent-goal-done -- print a session's newly achieved /goal, once.
+"""agent-goal-done -- print a session's newly ended or stalled /goal, once.
 
     agent-goal-done claude <session id> <transcript path> <state dir>
     agent-goal-done codex  <thread id>  -                 <state dir>
 
-Prints the goal's condition (one line, at most 150 characters) when the session
-has an achieved goal that was not reported before and was achieved in the last
-15 minutes. Otherwise it prints nothing. bin/claude-notify --goal calls it from
-the Stop hooks of Claude Code and codex.
+Prints one line, at most 150 characters -- "Goal achieved: <condition>",
+"Goal failed: ...", "Goal paused: ..." or "Goal stopped: ..." -- for the
+session's latest goal event when it was not reported before and happened in the
+last 15 minutes. Otherwise it prints nothing. bin/claude-notify --goal calls it
+from the Stop hooks of Claude Code and codex.
 
 Where the goal state lives:
 - Claude Code: the transcript. Reaching the goal appends an attachment
-  {"type":"goal_status","met":true,"condition":...}.
+  {"type":"goal_status","met":true,...}; giving up on it as impossible one with
+  "met":false,"failed":true and a reason; a pause (usage limit, goal checks that
+  keep failing, Claude's own pause) a system notice "Goal paused · <reason> · ...".
 - codex: thread_goals in goals_1.sqlite under CODEX_SQLITE_HOME (else
-  CODEX_HOME), status "complete".
+  CODEX_HOME): status complete, blocked, usage_limited or budget_limited.
 
 <state dir>/<id>.goal holds the last reported goal, so one goal is reported
 once, however many turns end after it.
@@ -27,16 +30,26 @@ import sys
 
 RECENT_SECONDS = 15 * 60
 TAIL_BYTES = 4 * 1024 * 1024
-MARKER = b'"attachment":{"type":"goal_status","met":true'
+MARKERS = (
+    b'"attachment":{"type":"goal_status","met":true',
+    b'"attachment":{"type":"goal_status","met":false,"failed":true',
+    b'"content":"Goal paused',
+)
+CODEX_STATUS = {
+    "complete": "Goal achieved",
+    "blocked": "Goal blocked",
+    "usage_limited": "Goal paused: usage limit reached",
+    "budget_limited": "Goal stopped: token budget used up",
+}
 
 
 def claude_goal(transcript):
-    """(goal key, condition, achieved epoch) of the last met goal, or None."""
+    """(event key, message, epoch) of the transcript's last goal event, or None."""
     try:
         with open(transcript, "rb") as fh:
             fh.seek(0, os.SEEK_END)
             fh.seek(max(0, fh.tell() - TAIL_BYTES))
-            lines = [l for l in fh.read().splitlines() if MARKER in l]
+            lines = [l for l in fh.read().splitlines() if any(m in l for m in MARKERS)]
     except OSError:
         return None
     if not lines:
@@ -47,8 +60,16 @@ def claude_goal(transcript):
     except (ValueError, KeyError, TypeError):
         return None
     epoch = stamp.replace(tzinfo=datetime.timezone.utc).timestamp()
-    condition = entry.get("attachment", {}).get("condition", "")
-    return entry.get("uuid") or entry["timestamp"], condition, epoch
+    attachment = entry.get("attachment") or {}
+    if attachment.get("met"):
+        message = "Goal achieved: " + attachment.get("condition", "")
+    elif attachment.get("failed"):
+        message = "Goal failed: " + (attachment.get("reason") or attachment.get("condition", ""))
+    else:
+        # "Goal paused · usage limit reached · send a message after it resets ..."
+        parts = str(entry.get("content", "")).split(" · ")
+        message = "Goal paused" + (": " + parts[1] if len(parts) > 1 else "")
+    return entry.get("uuid") or entry["timestamp"], message, epoch
 
 
 def codex_goal(thread_id):
@@ -70,9 +91,12 @@ def codex_goal(thread_id):
             db.close()
     except sqlite3.Error:
         return None
-    if not row or row[1] != "complete":
+    if not row or row[1] not in CODEX_STATUS:
         return None
-    return row[0], row[2], row[3] / 1000.0
+    message = CODEX_STATUS[row[1]]
+    if row[1] in ("complete", "blocked"):
+        message += ": " + row[2]
+    return row[0] + ":" + row[1], message, row[3] / 1000.0
 
 
 def main(argv):
@@ -83,7 +107,7 @@ def main(argv):
     goal = claude_goal(transcript) if agent == "claude" else codex_goal(session)
     if goal is None:
         return 0
-    key, condition, epoch = goal
+    key, message, epoch = goal
     if datetime.datetime.now().timestamp() - epoch > RECENT_SECONDS:
         return 0
     state = os.path.join(state_dir, "".join(c for c in session if c.isalnum() or c in "-_") + ".goal")
@@ -99,8 +123,8 @@ def main(argv):
             fh.write(key + "\n")
     except OSError:
         return 0  # cannot remember it: stay quiet rather than repeat it every turn
-    condition = " ".join(condition.split())
-    print(condition if len(condition) <= 150 else condition[:149] + "…")
+    message = " ".join(message.split())
+    print(message if len(message) <= 150 else message[:149] + "…")
     return 0
 
 
