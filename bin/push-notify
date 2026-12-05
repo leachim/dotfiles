@@ -1,0 +1,67 @@
+#!/bin/bash
+# Pushover message to one of two delivery groups:
+#
+#   push-notify  task results worth a look: a run finished, a result is in.
+#                Group PUSHOVER_NOTIFICATIONS, priority 1 (high, sounds in quiet hours).
+#   push-alert   emergencies only: a job failed or diverged, an allocation is about to
+#                be lost, a decision is blocked. Group PUSHOVER_ALERTS,
+#                priority 2 (repeats every 60 s for up to 1 h until acknowledged).
+#
+#   push-notify "eval finished: 0.412 Spearman on 4,978 variants"
+#   push-alert  "training diverged at step 4100 (loss 8.3)"
+#   push-notify "run finished" "custom title"       title defaults to "host · project"
+#   push-notify "end of turn" -p 0                  later options override the preset
+#
+# bin/push-alert is a thin wrapper around this file. Each group key lives in ~/.localrc: it
+# names who receives the message and goes in Pushover's `user=` field. The app token
+# stays in ~/.secrets/pushover and bin/push reads it on its own. ~/.localrc is not
+# sourced by non-interactive shells or SLURM jobs, so the key is picked out of the
+# file here; the environment is the fallback. Keys are credentials: never
+# printed, only handed to push through the environment.
+
+# bin/push-alert re-runs this script with _PUSH_KIND=alert.
+if [ "${_PUSH_KIND:-}" = alert ]; then
+    NAME=push-alert GROUP_VAR=PUSHOVER_ALERTS PRIORITY=2
+else
+    NAME=push-notify GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=1
+fi
+unset _PUSH_KIND
+
+[[ "$1" == "-h" || "$1" == "--help" ]] && {
+    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+}
+
+if [ -r "$HOME/.localrc" ]; then
+    # The file wins over the environment: a shell that sourced an older ~/.localrc
+    # keeps stale keys for days (PUSHOVER_ALERTS once named the notifications group).
+    # Just this assignment, not the whole file -- sourcing ~/.localrc would drag in
+    # whatever else a machine puts there. No line leaves the environment value.
+    eval "$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\($GROUP_VAR=.*\)\$/\2/p" "$HOME/.localrc" | tail -1)"
+fi
+
+if [ -z "${!GROUP_VAR:-}" ]; then
+    echo "$NAME: $GROUP_VAR is unset (set it in ~/.localrc)" >&2
+    exit 1
+fi
+
+if [ $# -eq 0 ]; then
+    echo "$NAME: no message (try --help)" >&2
+    exit 1
+fi
+
+MESSAGE="$1"; shift
+
+# Optional title, then everything else goes to push (-p, -s, -u, ...).
+if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
+    TITLE="$1"; shift
+else
+    HOST=$(hostname -s 2>/dev/null || hostname)
+    TITLE="$HOST · $(basename "$PWD")"
+fi
+
+SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+PUSH="$SELF_DIR/push"
+[ -x "$PUSH" ] || PUSH="$HOME/.dotfiles/bin/push"
+
+PUSHOVER_USER_KEY="${!GROUP_VAR}" exec "$PUSH" "$MESSAGE" "$TITLE" -p "$PRIORITY" "$@"

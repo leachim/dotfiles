@@ -184,7 +184,7 @@ class TestCredentials:
             "PUSHOVER_USER_KEY='me'\n"
         )
         (tmp_path / ".localrc").write_text(
-            "export PATH=/x\n  export PUSHOVER_ALERTS=grp\nSECRET=nope\n"
+            "export PATH=/x\n  export PUSHOVER_NOTIFICATIONS=grp\nSECRET=nope\n"
         )
         assert pr.load_credentials(env={}, home=str(tmp_path)) == ("tok", "me", "grp")
 
@@ -192,7 +192,7 @@ class TestCredentials:
         env = {
             "PUSHOVER_API_TOKEN": "t",
             "PUSHOVER_USER_KEY": "u",
-            "PUSHOVER_ALERTS": "g",
+            "PUSHOVER_NOTIFICATIONS": "g",
         }
         assert pr.load_credentials(env=env, home=str(tmp_path)) == ("t", "u", "g")
 
@@ -200,14 +200,14 @@ class TestCredentials:
         env = {"PUSHOVER_API_TOKEN": "secret-token", "PUSHOVER_USER_KEY": "u"}
         with pytest.raises(pr.RouteError) as exc:
             pr.load_credentials(env=env, home=str(tmp_path))
-        assert "PUSHOVER_ALERTS" in str(exc.value)
+        assert "PUSHOVER_NOTIFICATIONS" in str(exc.value)
         assert "secret-token" not in str(exc.value)
 
     def test_group_key_as_user_key_is_refused(self, tmp_path):
         env = {
             "PUSHOVER_API_TOKEN": "t",
             "PUSHOVER_USER_KEY": "g",
-            "PUSHOVER_ALERTS": "g",
+            "PUSHOVER_NOTIFICATIONS": "g",
         }
         with pytest.raises(pr.RouteError, match="group key"):
             pr.load_credentials(env=env, home=str(tmp_path))

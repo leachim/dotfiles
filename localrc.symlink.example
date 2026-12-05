@@ -12,14 +12,17 @@
 #   bin/push                    reads ~/.secrets/pushover directly
 #   bin/slac                    reads ~/.secrets/slack directly
 
-# The one exception is PUSHOVER_ALERTS below: it is a credential, but it lives
-# here because the tools that must send alerts cannot read ~/.secrets.
+# The exceptions are the two Pushover group keys below: they are credentials, but
+# they live here because the tools that must send notifications cannot read ~/.secrets.
 
 # --- Pushover ---
-# Delivery GROUP key for bin/push-alert -- it decides who receives an alert and
-# goes in Pushover's `user=` field, not `token=` (the app token stays in
-# ~/.secrets/pushover, which bin/push reads on its own). Treat it as a secret:
-# pass it by name, never echo it into a log, a commit or a job script.
+# Delivery GROUP keys -- each decides who receives a message and goes in
+# Pushover's `user=` field, not `token=` (the app token stays in
+# ~/.secrets/pushover, which bin/push reads on its own). Treat them as secrets:
+# pass them by name, never echo them into a log, a commit or a job script.
+# bin/push-notify: task results, priority 1; push-route edits its membership.
+# export PUSHOVER_NOTIFICATIONS=""
+# bin/push-alert: emergencies, priority 2 (repeats until acknowledged).
 # export PUSHOVER_ALERTS=""
 
 # --- GitHub ---

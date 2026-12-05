@@ -90,5 +90,5 @@ PROJECT=$(basename "$CWD")
 [ -n "$PROJECT" ] && MESSAGE="$PROJECT — $MESSAGE"
 [ -n "$ELAPSED" ] && MESSAGE="$MESSAGE (${ELAPSED})"
 
-# via the Alerts group, so push-route decides which devices get it
-exec ~/.dotfiles/bin/push-alert "$MESSAGE" "CC@$WHERE"
+# via the Notifications group, so push-route decides which devices get it
+exec ~/.dotfiles/bin/push-notify "$MESSAGE" "CC@$WHERE"

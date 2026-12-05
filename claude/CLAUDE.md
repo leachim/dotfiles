@@ -170,7 +170,7 @@ Credentials live in `~/.secrets/<service>` and are exported by nothing. Load the
 `secrets <service>` (or `secrets` for all) — see `aliases/aliases.symlink`. `~/.localrc`
 is for non-secret per-machine config only. Reads of `~/.secrets` are denied for Claude
 Code, codex, opencode and pi; that is deliberate, not a misconfiguration. The one exception
-is `~/.secrets/pushover`, which `push-alert` reads inside Claude's macOS sandbox and codex's Linux sandbox. All four may read
+is `~/.secrets/pushover`, which `push-notify` and `push-alert` read inside Claude's macOS sandbox and codex's Linux sandbox. All four may read
 `.env` files — job environment variables live there — but their values are credentials:
 use them in commands and job scripts, never echo them into output or send them anywhere.
 
@@ -182,13 +182,20 @@ explicitly approved it.
 
 # Notifications
 
-Pushover alerts reach my phone, so send one only for what is worth interrupting me for: a long job
-that finished, failed, diverged or is about to lose its allocation; a result that changes what I do
-next; or a decision you are genuinely blocked on. Never for end-of-turn pings (the `claude-notify`
-Stop hook handles those), progress updates, tool failures you can recover from, or anything I will
-read in the terminal anyway — if in doubt, don't. Send it with
-`push-alert "<outcome, with the number>"`: one line per event that stands on its own on a lock
-screen, not "job done". 
+Pushover reaches my phone, so send something only when it is worth interrupting me for.
+There are two levels:
+
+- **Notification** (`push-notify`, priority 1): a task result I should look at — a long job or
+  run finished, a result is in, a result changes what I do next.
+- **Alert** (`push-alert`, priority 2, repeats until I acknowledge it): something that needs me
+  now — a job failed, diverged or is about to lose its allocation, or you are genuinely blocked
+  on a decision and cannot make progress.
+
+When unsure between the two, notify; when unsure whether to send at all, don't.
+Never send either for end-of-turn pings (the `claude-notify` Stop hook handles those), progress
+updates, tool failures you can recover from, or anything I will read in the terminal anyway.
+Write one line per event that stands on its own on a lock screen, with the number:
+`push-notify "<outcome, with the number>"`, not "job done".
 
 # Workflow
 

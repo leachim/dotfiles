@@ -1,7 +1,7 @@
-# push-route — which devices get `push-alert` messages
+# push-route — which devices get `push-notify` messages
 
-`push-alert` (in `bin/`) sends to a Pushover **delivery group** whose key is
-`PUSHOVER_ALERTS`. Who receives an alert is decided by that group's membership
+`push-notify` (in `bin/`) sends to a Pushover **delivery group** whose key is
+`PUSHOVER_NOTIFICATIONS`. Who receives a notification is decided by that group's membership
 on Pushover's servers, so `push-route` edits the membership rather than any
 local config: a change applies at once on every machine and in every job that
 is already running, and any machine with these dotfiles can make it.
@@ -47,15 +47,18 @@ optional `device`.
 
 ## Credentials
 
-Read the same way as `push` and `push-alert`, environment first:
+Read the same way as `push` and `push-notify`, environment first:
 `PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` from `~/.secrets/pushover` (or
-`PUSHOVER_CREDENTIALS`), `PUSHOVER_ALERTS` picked out of `~/.localrc` without
+`PUSHOVER_CREDENTIALS`), `PUSHOVER_NOTIFICATIONS` picked out of `~/.localrc` without
 sourcing it. `PUSHOVER_USER_KEY` must be **your** user key, not the group key.
 Management calls need an app token owned by the account that owns the group
 (the docs say so; sending only needs any token). No key is ever printed.
 
 ## Trade-offs
 
+- Only the notifications group is routed. `push-alert` sends priority-2
+  emergencies to a separate group (`PUSHOVER_ALERTS`) that `push-route` never
+  touches, so turning the phone off here does not silence emergencies.
 - Routing is shared: turning a device off silences it for every sender. Routing
   by source (cluster A to the phone, cluster B to the desktop) would need a
   second group and key.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""push-route -- choose which of your devices receive push-alert messages.
+"""push-route -- choose which of your devices receive push-notify messages.
 
     push-route                  list the group's devices and whether each is on
     push-route only phone       enable phone, disable your other devices
@@ -11,8 +11,8 @@
     push-route setup            one row per registered device (first run)
     push-route -n only phone    print what would change, change nothing
 
-Routing lives on Pushover's servers, in the delivery group push-alert sends to
-(PUSHOVER_ALERTS), so a change applies at once to every machine and every job
+Routing lives on Pushover's servers, in the delivery group push-notify sends to
+(PUSHOVER_NOTIFICATIONS), so a change applies at once to every machine and every job
 already running. It is shared: turning a device off silences it for all
 senders. See README.md.
 """
@@ -66,9 +66,9 @@ def read_assignments(path, names):
 def load_credentials(env=None, home=None):
     """(app token, your user key, group key), environment first.
 
-    Same sources as bin/push and bin/push-alert: the token and user key from
+    Same sources as bin/push and bin/push-notify: the token and user key from
     ~/.secrets/pushover (or PUSHOVER_CREDENTIALS), the group key from
-    PUSHOVER_ALERTS, picked out of ~/.localrc when the environment lacks it.
+    PUSHOVER_NOTIFICATIONS, picked out of ~/.localrc when the environment lacks it.
     """
     env = os.environ if env is None else env
     home = home or os.path.expanduser("~")
@@ -78,15 +78,15 @@ def load_credentials(env=None, home=None):
     creds = read_assignments(creds_path, {"PUSHOVER_API_TOKEN", "PUSHOVER_USER_KEY"})
     token = env.get("PUSHOVER_API_TOKEN") or creds.get("PUSHOVER_API_TOKEN")
     user = env.get("PUSHOVER_USER_KEY") or creds.get("PUSHOVER_USER_KEY")
-    group = env.get("PUSHOVER_ALERTS") or read_assignments(
-        os.path.join(home, ".localrc"), {"PUSHOVER_ALERTS"}
-    ).get("PUSHOVER_ALERTS")
+    group = env.get("PUSHOVER_NOTIFICATIONS") or read_assignments(
+        os.path.join(home, ".localrc"), {"PUSHOVER_NOTIFICATIONS"}
+    ).get("PUSHOVER_NOTIFICATIONS")
     missing = [
         name
         for name, value in (
             ("PUSHOVER_API_TOKEN", token),
             ("PUSHOVER_USER_KEY", user),
-            ("PUSHOVER_ALERTS", group),
+            ("PUSHOVER_NOTIFICATIONS", group),
         )
         if not value
     ]
