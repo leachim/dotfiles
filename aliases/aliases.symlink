@@ -217,6 +217,11 @@ agy() {
     AI_AGENT=agy command agy "$@"
 }
 
+# CodexBar looks for agy on PATH; this tells its `codexbar` CLI where the
+# binary is. The menu bar app gets the same value from the launchd agent of
+# antigravity/install.sh.
+[ "$(uname -s)" = Darwin ] && export ANTIGRAVITY_CLI_PATH="$HOME/.local/libexec/agy"
+
 # Launch Claude Code with per-host tweaks (both set in hosts/hostnames/clariden.sh
 # for Clariden and Daint; unset elsewhere, so claude runs plain):
 # - CLAUDE_NCPU: pin to that many random CPUs of the current affinity set. Bun

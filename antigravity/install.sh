@@ -103,6 +103,51 @@ if [ "$(uname -s)" = Darwin ] && ! grep -qxF '[permissions.agy]' /etc/codex/requ
     echo "  agy: /etc/codex/requirements.toml has no agy profile; run codex/install.sh, agy does not start without it"
 fi
 
+# macOS: CodexBar reads agy's usage but looks for the binary on PATH. A launchd
+# agent sets ANTIGRAVITY_CLI_PATH for GUI apps at login. An app that starts
+# before the agent has run (a login item) misses the value until it is
+# restarted.
+install_agy_path_agent () {
+    label=local.antigravity-cli-path
+    domain="gui/$(id -u)"
+    dst="$HOME/Library/LaunchAgents/$label.plist"
+    plist=$(cat <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$label</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/launchctl</string>
+    <string>setenv</string>
+    <string>ANTIGRAVITY_CLI_PATH</string>
+    <string>$AGY_BIN</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>
+EOF
+)
+    if launchctl print "$domain/$label" > /dev/null 2>&1; then
+        [ -f "$dst" ] && [ "$plist" = "$(cat "$dst")" ] && return 0
+        launchctl bootout "$domain/$label"
+        for _ in 1 2 3 4 5; do
+            launchctl print "$domain/$label" > /dev/null 2>&1 || break
+            sleep 1
+        done
+    fi
+    mkdir -p "$(dirname "$dst")" && printf '%s\n' "$plist" > "$dst" &&
+        launchctl bootstrap "$domain" "$dst" &&
+        echo "  Loaded $label (ANTIGRAVITY_CLI_PATH for GUI apps)" ||
+        echo "  agy: could not load $label" >&2
+}
+if [ "$(uname -s)" = Darwin ]; then
+    install_agy_path_agent
+fi
+
 mkdir -p "$GEMINI_DIR/config" "$GEMINI_DIR/antigravity-cli"
 
 backup_agy_item () {

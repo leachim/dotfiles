@@ -177,7 +177,11 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   root-owned settings, an approved command leaves it, and Seatbelt does not
   nest, so `antigravity/settings.macos.json` starts agy in `accept-edits`
   mode instead of `auto`, which would switch it on. Inside the sandbox agy
-  cannot open a browser and cannot replace its binary (`script/update` does). Sign in once
+  cannot open a browser and cannot replace its binary (`script/update` does).
+  CodexBar reads agy's usage by running the binary itself, outside the
+  sandbox, and finds it through `ANTIGRAVITY_CLI_PATH`: the installer loads
+  the launchd agent `local.antigravity-cli-path`, which sets it for GUI apps
+  at login, and `aliases/aliases.symlink` exports it for shells. Sign in once
   outside it with `~/.local/libexec/agy`; `codex sandbox --log-denials` shows
   what a failing command was refused. agy keeps its config below `~/.gemini`: the installer links
   `GEMINI.md` and `config/hooks.json`, and merges `antigravity/settings.json`
