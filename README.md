@@ -177,17 +177,15 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   root-owned settings, an approved command leaves it, and Seatbelt does not
   nest, so `antigravity/settings.macos.json` starts agy in `accept-edits`
   mode instead of `auto`, which would switch it on. Inside the sandbox agy
-  cannot read `~/.secrets/pushover`, so it sends no pings, cannot open a
-  browser, and cannot replace its binary (`script/update` does). Sign in once
+  cannot open a browser and cannot replace its binary (`script/update` does). Sign in once
   outside it with `~/.local/libexec/agy`; `codex sandbox --log-denials` shows
   what a failing command was refused. agy keeps its config below `~/.gemini`: the installer links
   `GEMINI.md` and `config/hooks.json`, and merges `antigravity/settings.json`
   into `antigravity-cli/settings.json`, a file agy rewrites itself. The merged
   `permissions.deny` rules refuse `sudo` and host control, `gh repo delete`,
-  reads of `~/.secrets` and any command that names a `.secrets` path. agy has
-  no exceptions to a deny rule, so `~/.secrets/pushover` is reached through
-  `permissions.allow` for `push-info`, `push-notify` and `push-alert`, which
-  run outside agy's terminal sandbox and read the file themselves. A command
+  reads of `~/.secrets` and any command that names a `.secrets` path.
+  `permissions.allow` lets `push-info`, `push-notify` and `push-alert` run
+  outside agy's terminal sandbox, where they read `~/.notifications/pushover`. A command
   the user approves to run outside the sandbox is checked only by the regex
   rules, which simple indirection defeats. `hooks.json`
   carries the Pushover ping for a turn of 60 s or more through
@@ -285,13 +283,16 @@ secrets openrouter      # just that one
 | `~/.secrets/openrouter` | `claude-op` |
 | `~/.secrets/opencode` | `opencode()` |
 | `~/.secrets/gemini` | `agy-api` |
-| `~/.secrets/pushover` | `bin/push`, which reads the file directly |
 | `~/.secrets/github` | nothing — drop it once `gh auth login` is in use |
 
 Each wrapper names only the services its tool needs, so no tool sees another
 tool's keys. All four agent configs deny read access to `.secrets` and leave `.env`
 readable, so job environment variables can be wired up; opencode denies `.env` out of
 the box, so `opencode.jsonc` allows it back explicitly.
+
+`~/.notifications` is the one credential folder the agents may read: it holds
+`pushover` (`PUSHOVER_API_TOKEN`, `PUSHOVER_USER_KEY`), which `bin/push` and
+`push-route` read directly, so pings work from inside every sandbox.
 
 ## Platform Support
 

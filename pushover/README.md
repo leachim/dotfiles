@@ -48,7 +48,7 @@ optional `device`.
 ## Credentials
 
 Read the same way as `push` and `push-notify`, environment first:
-`PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` from `~/.secrets/pushover` (or
+`PUSHOVER_API_TOKEN` and `PUSHOVER_USER_KEY` from `~/.notifications/pushover` (or
 `PUSHOVER_CREDENTIALS`), `PUSHOVER_NOTIFICATIONS` picked out of `~/.localrc` without
 sourcing it. `PUSHOVER_USER_KEY` must be **your** user key, not the group key.
 Management calls need an app token owned by the account that owns the group

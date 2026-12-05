@@ -18,7 +18,7 @@
 #
 # bin/push-info and bin/push-alert are thin wrappers around this file. Each group key lives in ~/.localrc: it
 # names who receives the message and goes in Pushover's `user=` field. The app token
-# stays in ~/.secrets/pushover and bin/push reads it on its own. ~/.localrc is not
+# stays in ~/.notifications/pushover and bin/push reads it on its own. ~/.localrc is not
 # sourced by non-interactive shells or SLURM jobs, so the key is picked out of the
 # file here; the environment is the fallback. Keys are credentials: never
 # printed, only handed to push through the environment.

@@ -57,6 +57,7 @@ glob_scan_max_depth = 4
 # GIT_CONFIG_GLOBAL in [shell_environment_policy.set] instead (git/gitconfig.sandbox).
 "~/.dotfiles/git" = "read"
 "~/.dotfiles/bin" = "read"
+"~/.notifications" = "read"
 "~/.config/git" = "read"
 "~/.config/gh" = "read"
 "~/Library/Keychains" = "read"

@@ -147,10 +147,9 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # The ~/.secrets rules are generated here, because they need the absolute path
 # (a "~" target is ignored by the terminal sandbox). The directory is denied
 # for read_file, which is recursive and covers the read tool and sandboxed
-# commands. agy lets deny beat allow, so there is no exception for
-# ~/.secrets/pushover: instead the tracked settings allow the commands
-# push-info, push-notify and push-alert, which then run outside the sandbox
-# without a prompt and read that file themselves.
+# commands. The tracked settings allow the commands push-info, push-notify and
+# push-alert, which then run outside agy's terminal sandbox without a prompt
+# and read ~/.notifications/pushover themselves.
 #
 # A command that leaves the sandbox is not checked against read_file rules,
 # so regex rules deny any command naming a .secrets path. agy matches a regex

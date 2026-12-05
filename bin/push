@@ -1,10 +1,10 @@
 #!/bin/bash
 # Send push notifications via Pushover API
 #
-# Credentials are read from ~/.secrets/pushover at call time; nothing exports
+# Credentials are read from ~/.notifications/pushover at call time; nothing exports
 # them. Override the location with PUSHOVER_CREDENTIALS. Pre-set env vars win.
 
-PUSHOVER_CREDENTIALS="${PUSHOVER_CREDENTIALS:-$HOME/.secrets/pushover}"
+PUSHOVER_CREDENTIALS="${PUSHOVER_CREDENTIALS:-$HOME/.notifications/pushover}"
 
 if [ -z "$PUSHOVER_API_TOKEN" ] || [ -z "$PUSHOVER_USER_KEY" ]; then
     if [ -r "$PUSHOVER_CREDENTIALS" ]; then

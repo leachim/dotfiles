@@ -178,8 +178,8 @@ class TestArgs:
 
 class TestCredentials:
     def test_reads_files_like_the_shell_would(self, tmp_path):
-        (tmp_path / ".secrets").mkdir()
-        (tmp_path / ".secrets" / "pushover").write_text(
+        (tmp_path / ".notifications").mkdir()
+        (tmp_path / ".notifications" / "pushover").write_text(
             'export PUSHOVER_API_TOKEN="tok"\nPUSHOVER_USER_KEY=old\n'
             "PUSHOVER_USER_KEY='me'\n"
         )
