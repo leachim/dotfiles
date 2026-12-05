@@ -56,6 +56,7 @@ run_optional "Codex CLI config" ./codex/install.sh
 run_optional "Ghostty config" ./ghostty/install.sh
 if [ "$(uname -s)" = Darwin ]; then
   run_optional "Hammerspoon config" ./hammerspoon/install.sh
+  run_optional "Automations (launchd agents)" ./automations/install.sh
 fi
 # No sandbox, so not offered on macOS (its installer refuses there too)
 if [ "$(uname -s)" != Darwin ]; then

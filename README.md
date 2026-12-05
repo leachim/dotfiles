@@ -30,6 +30,7 @@ Bootstrap will prompt you for:
    - Codex CLI config
    - Ghostty config (links ~/.config/ghostty; the app comes from the Brewfile)
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
+   - Automations (hourly launchd agents from `automations/`; macOS only)
    - opencode config (Linux only)
    - pixi
    - GitHub CLI (gh)
@@ -73,6 +74,8 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── homebrew/          Brewfile and install script
 ├── hosts/             Role-specific config (mac.sh, linux-desktop.sh, hpc.sh)
 ├── macos/             macOS defaults, software updates, iTerm2 profile
+├── automations/       launchd agents, one folder each with its own install.sh (macOS)
+│   └── mail-trash-read/   Marks empty messages in Mail's trash as read (hourly at :56)
 ├── bun/               Bun runtime, gemini-cli, codex
 ├── pixi/              pixi installer
 ├── ruby/              Ruby/RVM config
