@@ -1,8 +1,6 @@
 {
   "permissions": {
     "deny": [
-      "read_file(~/.secrets)",
-      "command(regex:.*\\.secrets.*)",
       "command(sudo)",
       "command(su)",
       "command(shutdown)",

@@ -118,6 +118,15 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 
 # Settings: merge the tracked keys into agy's own file. Permission rules are
 # added to the lists already there; any other tracked key replaces its value.
+#
+# The ~/.secrets rules are generated here, not tracked. Credentials are off
+# limits except ~/.secrets/pushover, which push-info, push-notify and
+# push-alert read. agy lets deny beat allow and has no exceptions, so instead
+# of the directory each other file in it is denied by absolute path (a "~"
+# target is ignored by the terminal sandbox). A file added to ~/.secrets later
+# is not covered for read_file until this installer runs again (script/link);
+# shell commands are covered at once, by a regex that matches any .secrets path
+# other than pushover.
 python3 -I - "$DOTFILES_AGY/settings.json" "$GEMINI_DIR/antigravity-cli/settings.json" <<'EOF' || exit 1
 import json, os, sys
 
@@ -139,6 +148,19 @@ for key, value in tracked.items():
             have.extend(r for r in rules if r not in have)
     else:
         live[key] = value
+
+secrets = os.path.expanduser("~/.secrets")
+try:
+    names = sorted(n for n in os.listdir(secrets) if n != "pushover")
+except OSError:
+    names = []
+deny = live.setdefault("permissions", {}).setdefault("deny", [])
+deny[:] = [r for r in deny if ".secrets" not in r]
+deny.extend("read_file(%s/%s)" % (secrets, n) for n in names)
+deny.append(
+    r"command(regex:.*\.secrets($|[^/]|/$|/(p|pu|pus|push|pusho|pushov|pushove)$"
+    r"|/([^p]|p[^u]|pu[^s]|pus[^h]|push[^o]|pusho[^v]|pushov[^e]|pushove[^r]|pushover[\w.-])).*)"
+)
 
 if json.dumps(live, sort_keys=True) != before:
     tmp = live_path + ".tmp"
