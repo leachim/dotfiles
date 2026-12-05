@@ -30,7 +30,7 @@ Bootstrap will prompt you for:
    - Codex CLI config
    - Ghostty config (links ~/.config/ghostty; the app comes from the Brewfile)
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
-   - Automations (hourly launchd agents from `automations/`; macOS only)
+   - Each automation in `automations/` (hourly launchd agents; macOS only), one prompt per automation
    - opencode config (Linux only)
    - pixi
    - GitHub CLI (gh)
