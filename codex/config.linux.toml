@@ -44,8 +44,10 @@ extends = ":workspace"
 # Paths must be absolute, ~/-relative, or :-prefixed -- codex rejects bare globs.
 #
 # bubblewrap masks each deny with a mount, which has two limits: a symlinked
-# path cannot be masked (on the clusters ~/.cache/huggingface links to scratch,
-# so only its token files are listed, and those are skipped while absent), and
+# path cannot be masked, and since 0.174 codex refuses to start at all when a
+# deny path runs through a writable symlink, even if the file is absent (on the
+# clusters ~/.cache/huggingface links to scratch, so codex/install.sh writes
+# its token files with the link resolved: see @hf-token-deny@ below), and
 # `**` is pre-expanded at sandbox startup down to glob_scan_max_depth. 4 covers
 # *secret* names up to four levels below $HOME; anything deeper is not denied. Paths that do not exist are skipped, so the list can name credentials
 # a host does not have.
@@ -64,10 +66,10 @@ glob_scan_max_depth = 4
 "~/.codex/auth.json" = "deny"
 "~/.claude/.credentials.json" = "deny"
 "~/.local/share/opencode" = "deny"
-"~/.cargo/credentials" = "deny"
-"~/.cargo/credentials.toml" = "deny"
-"~/.cache/huggingface/token" = "deny"
-"~/.cache/huggingface/stored_tokens" = "deny"
+# One glob, not two entries: since 0.174 two denies under the same missing
+# directory make bwrap mask that directory twice and the sandbox fails to start.
+"~/.cargo/credentials*" = "deny"
+# @hf-token-deny@ -- codex/install.sh replaces this line with the token paths
 "~/.mozilla" = "deny"
 "~/.bash_history" = "deny"
 "~/.zsh_history" = "deny"

@@ -45,16 +45,26 @@ link_codex_item () {
 # above the marker are dropped; the diff below shows them.
 CODEX_LOCAL_MARK='# ---- host-local: untracked, kept by codex/install.sh; codex appends below ----'
 
+# Deny lines for the Hugging Face token files, with ~/.cache/huggingface
+# resolved: on the clusters it links to scratch, and codex refuses a deny path
+# that runs through a symlink. They replace the @hf-token-deny@ line.
+hf_token_deny () {
+    local hf="$HOME/.cache/huggingface"
+    [ -L "$hf" ] && hf=$(readlink -f "$hf")
+    printf '"%s/token" = "deny"\n"%s/stored_tokens" = "deny"\n' "$hf" "$hf"
+}
+
 build_codex_config () {
-    local src=$1 dst=$2 tmp="$2.tmp.$$"
+    local src=$1 dst=$2 tmp="$2.tmp.$$" hf_lines
     [ -f "$src" ] || return 0
+    hf_lines=$(hf_token_deny)
     if [ -L "$dst" ]; then
         rm "$dst"
     elif [ -f "$dst" ] && ! grep -qxF "$CODEX_LOCAL_MARK" "$dst"; then
         backup_codex_item "$dst"
     fi
     {
-        cat "$src"
+        HF_LINES="$hf_lines" awk '/^# @hf-token-deny@/ { print ENVIRON["HF_LINES"]; next } 1' "$src"
         printf '\n%s\n' "$CODEX_LOCAL_MARK"
         if [ -f "$dst" ]; then awk -v m="$CODEX_LOCAL_MARK" 'found; $0 == m { found = 1 }' "$dst"; fi
     } > "$tmp" || { rm -f "$tmp"; return 1; }
