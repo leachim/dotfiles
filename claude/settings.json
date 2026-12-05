@@ -122,13 +122,18 @@
     ],
     "Notification": [
       {
-        "matcher": "",
+        "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
         "hooks": [
           {
             "type": "command",
             "command": "~/.dotfiles/bin/claude-notify \"Awaiting your input\"",
             "async": true
-          },
+          }
+        ]
+      },
+      {
+        "matcher": "",
+        "hooks": [
           {
             "type": "command",
             "command": "~/.dotfiles/bin/claude-state notify"
