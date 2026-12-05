@@ -5,7 +5,7 @@
 # untracked tail of the installed file, below a marker line. Re-run
 # codex/install.sh after editing this file.
 
-model = "gpt-6.2-astra"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 
 # Sandbox. Commands write the workspace and the temp dirs and read everything

@@ -7,7 +7,7 @@
 # is tracked -- the rest of ~/.codex is auth, session history and ~850MB of
 # installed packages, none of which belong in git.
 
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 
 # Sandbox. The confined profile is defined in codex/requirements.macos.toml,
