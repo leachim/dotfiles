@@ -147,9 +147,11 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # The ~/.secrets rules are generated here, because they need the absolute path
 # (a "~" target is ignored by the terminal sandbox). The directory is denied
 # for read_file, which is recursive and covers the read tool and sandboxed
-# commands. The tracked settings allow the commands push-info, push-notify and
-# push-alert, which then run outside agy's terminal sandbox without a prompt
-# and read ~/.notifications/pushover themselves.
+# commands. ~/.notifications, where the Pushover credentials are, is allowed
+# for read_file the same way: the terminal sandbox hides everything outside
+# the workspace that has no grant. The sandbox has no network, so the tracked
+# settings also allow the commands push-info, push-notify and push-alert,
+# which then run outside it without a prompt.
 #
 # A command that leaves the sandbox is not checked against read_file rules,
 # so regex rules deny any command naming a .secrets path. agy matches a regex
@@ -190,6 +192,10 @@ for kind in ("allow", "ask", "deny"):
 deny = perms.setdefault("deny", [])
 deny.append("read_file(%s)" % secrets)
 deny.extend("command(regex:%s)" % " ".join([".*"] * i + [r".*\.secrets.*"]) for i in range(12))
+grant = "read_file(%s)" % os.path.expanduser("~/.notifications")
+allow = perms.setdefault("allow", [])
+if grant not in allow:
+    allow.append(grant)
 
 if json.dumps(live, sort_keys=True) != before:
     tmp = live_path + ".tmp"

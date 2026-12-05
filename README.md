@@ -184,8 +184,9 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   into `antigravity-cli/settings.json`, a file agy rewrites itself. The merged
   `permissions.deny` rules refuse `sudo` and host control, `gh repo delete`,
   reads of `~/.secrets` and any command that names a `.secrets` path.
-  `permissions.allow` lets `push-info`, `push-notify` and `push-alert` run
-  outside agy's terminal sandbox, where they read `~/.notifications/pushover`. A command
+  `permissions.allow` makes `~/.notifications` readable, also inside agy's
+  terminal sandbox, and lets `push-info`, `push-notify` and `push-alert` run
+  outside it, since the sandbox has no network. A command
   the user approves to run outside the sandbox is checked only by the regex
   rules, which simple indirection defeats. `hooks.json`
   carries the Pushover ping for a turn of 60 s or more through

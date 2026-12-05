@@ -78,7 +78,12 @@ glob_scan_max_depth = 4
 # Any file or directory with "secret" in its name under $HOME, ~/.secrets
 # included. Globs are case-sensitive, `*` does not match a leading dot, and a
 # glob-matched directory hides nothing below it without the `/**` form, hence
-# twelve patterns. Every pattern is checked by codex sandbox. A symlink whose
+# twelve patterns. With `/**` alone a directory still lists its masked
+# entries, so ~/.secrets is also denied by its literal path, which hides the
+# names too. bwrap cannot mask files below a path it has already hidden, so
+# the `.secret*/**` pattern is spelled out to skip ~/.secrets: the other
+# .secret* names in $HOME, then any depth below it.
+# Every pattern is checked by codex sandbox. A symlink whose
 # name matches breaks sandbox startup -- bwrap cannot mask it. .env is
 # deliberately NOT denied: job environment variables live there and the agents
 # need to wire them into job scripts. Real credentials belong in ~/.secrets,
@@ -93,7 +98,12 @@ glob_scan_max_depth = 4
 "~/**/secret*/**" = "deny"
 "~/**/Secret*/**" = "deny"
 "~/**/SECRET*/**" = "deny"
-"~/**/.secret*/**" = "deny"
+"~/.secrets" = "deny"
+"~/.secret/**" = "deny"
+"~/.secret[!s]*/**" = "deny"
+"~/.secrets?*/**" = "deny"
+"~/?*/**/.secret*/**" = "deny"
+"~/.?*/**/.secret*/**" = "deny"
 "~/**/.Secret*/**" = "deny"
 "~/**/.SECRET*/**" = "deny"
 
