@@ -38,8 +38,6 @@ GIT_CONFIG_VALUE_0 = "git@github.com:"
 GIT_CONFIG_KEY_1 = "credential.https://github.com.helper"
 GIT_CONFIG_VALUE_1 = "!gh auth git-credential"
 
-# Trusted projects. Entries are per-machine; ones whose path does not exist on
-# the current host are simply inert, so the union across machines is harmless.
 [notice.model_migrations]
 "gpt-5.2-codex" = "gpt-5.3-codex"
 "gpt-5.3-codex" = "gpt-5.4"
@@ -110,24 +108,6 @@ args = ["mcp"]
 cwd = "."
 enabled = false
 
-[marketplaces.openai-primary-runtime]
-source_type = "local"
-source = "/Users/michaes/.cache/codex-runtimes/codex-primary-runtime/plugins/openai-primary-runtime"
-
-[plugins."documents@openai-primary-runtime"]
-enabled = true
-
-[plugins."pdf@openai-primary-runtime"]
-enabled = true
-
-[plugins."spreadsheets@openai-primary-runtime"]
-enabled = true
-
-[plugins."presentations@openai-primary-runtime"]
-enabled = true
-
-[plugins."template-creator@openai-primary-runtime"]
-enabled = true
-
-[projects."/Users/michaes/.dotfiles"]
-trust_level = "trusted"
+# Marketplaces, plugins and trusted projects name absolute paths of one
+# machine, so they are not tracked: they belong below the host-local marker of
+# the installed ~/.codex/config.toml (see codex/install.sh).

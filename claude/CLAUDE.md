@@ -169,8 +169,8 @@ Preemption and resumability:
 Credentials live in `~/.secrets/<service>` and are exported by nothing. Load them with
 `secrets <service>` (or `secrets` for all) — see `aliases/aliases.symlink`. `~/.localrc`
 is for non-secret per-machine config only. Reads of `~/.secrets` are denied for Claude
-Code, codex, opencode, agy and pi; that is deliberate, not a misconfiguration. The Pushover
-credentials that `push-info`, `push-notify` and `push-alert` read are in `~/.notifications`, which every agent may read. All five may read
+Code, codex, opencode and agy; that is deliberate, not a misconfiguration. The Pushover
+credentials that `push-info`, `push-notify` and `push-alert` read are in `~/.notifications`, which every agent may read. All four may read
 `.env` files — job environment variables live there — but their values are credentials:
 use them in commands and job scripts, never echo them into output or send them anywhere.
 

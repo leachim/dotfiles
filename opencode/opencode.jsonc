@@ -68,9 +68,6 @@
       "gh pr merge*": "ask",
       "gh repo delete*": "deny",
 
-      // SLURM job submission always needs explicit per-invocation approval.
-      "srun *": "ask",
-
       // Privilege escalation and host control.
       "sudo *": "deny",
       "su *": "deny",
