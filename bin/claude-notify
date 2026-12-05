@@ -1,6 +1,6 @@
 #!/bin/bash
 # Push notification wrapper for Claude Code hooks.
-# push-notify adds the origin: session name as title, then folder and host.
+# push-info (priority 0) adds the origin: session name as title, then folder and host.
 #
 # Usage:
 #   claude-notify --mark                        (UserPromptSubmit: start the clock)
@@ -73,11 +73,11 @@ MESSAGE="${MESSAGE:-$FALLBACK}"
 
 [ -n "$ELAPSED" ] && MESSAGE="$MESSAGE (${ELAPSED})"
 
-# push-notify lays it out: session name as title, then "folder · host", then
+# push-info lays it out: session name as title, then "folder · host", then
 # the message. It finds the name from the session id and the folder from PWD,
 # so hand it both from the hook's input.
 CWD=$(json_str cwd)
 [ -n "$CWD" ] && cd "$CWD" 2>/dev/null
 [ -n "$SESSION" ] && export CLAUDE_CODE_SESSION_ID="$SESSION"
 # via the Notifications group, so push-route decides which devices get it
-exec ~/.dotfiles/bin/push-notify "$MESSAGE"
+exec ~/.dotfiles/bin/push-info "$MESSAGE"

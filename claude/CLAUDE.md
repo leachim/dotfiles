@@ -170,7 +170,7 @@ Credentials live in `~/.secrets/<service>` and are exported by nothing. Load the
 `secrets <service>` (or `secrets` for all) — see `aliases/aliases.symlink`. `~/.localrc`
 is for non-secret per-machine config only. Reads of `~/.secrets` are denied for Claude
 Code, codex, opencode and pi; that is deliberate, not a misconfiguration. The one exception
-is `~/.secrets/pushover`, which `push-notify` and `push-alert` read inside Claude's macOS sandbox and codex's Linux sandbox. All four may read
+is `~/.secrets/pushover`, which `push-info`, `push-notify` and `push-alert` read inside Claude's macOS sandbox and codex's Linux sandbox. All four may read
 `.env` files — job environment variables live there — but their values are credentials:
 use them in commands and job scripts, never echo them into output or send them anywhere.
 
@@ -183,8 +183,10 @@ explicitly approved it.
 # Notifications
 
 Pushover reaches my phone, so send something only when it is worth interrupting me for.
-There are two levels:
+There are three levels:
 
+- **Info** (`push-info`, priority 0, silent in quiet hours): low-key — what the end-of-turn hook
+  sends. Use it yourself only when I ask for a heads-up on something minor.
 - **Notification** (`push-notify`, priority 1): a task result I should look at — a long job or
   run finished, a result is in, a result changes what I do next.
 - **Alert** (`push-alert`, priority 2, repeats until I acknowledge it): something that needs me

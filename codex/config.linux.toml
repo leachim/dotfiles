@@ -77,7 +77,7 @@ glob_scan_max_depth = 4
 # included. Globs are case-sensitive, `*` does not match a leading dot, and a
 # glob-matched directory hides nothing below it without the `/**` form, hence
 # twelve patterns. ~/.secrets itself is the exception: its contents are denied
-# name by name except ~/.secrets/pushover, so push-notify and push-alert work in the sandbox.
+# name by name except ~/.secrets/pushover, so push-info, push-notify and push-alert work in the sandbox.
 # A "read" grant cannot do this -- bwrap never reopens a path under a deny --
 # so the [!x] patterns below spell out "every name not starting with pushover",
 # and ~/.secrets is left out of the .secret*/** rule through the two depth >= 1

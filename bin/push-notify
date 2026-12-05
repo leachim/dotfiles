@@ -1,6 +1,8 @@
 #!/bin/bash
-# Pushover message to one of two delivery groups:
+# Pushover message at one of three levels:
 #
+#   push-info    low-key: end-of-turn pings, things to read later.
+#                Group PUSHOVER_NOTIFICATIONS, priority 0 (normal, silent in quiet hours).
 #   push-notify  task results worth a look: a run finished, a result is in.
 #                Group PUSHOVER_NOTIFICATIONS, priority 1 (high, sounds in quiet hours).
 #   push-alert   emergencies only: a job failed or diverged, an allocation is about to
@@ -10,9 +12,10 @@
 #   push-notify "eval finished: 0.412 Spearman on 4,978 variants"
 #   push-alert  "training diverged at step 4100 (loss 8.3)"
 #   push-notify "run finished" "custom title"       title defaults to the session name
-#   push-notify "end of turn" -p 0                  later options override the preset
+#   push-info   "Claude is waiting for your input"
+#   push-notify "late result" -p 0                  later options override the preset
 #
-# bin/push-alert is a thin wrapper around this file. Each group key lives in ~/.localrc: it
+# bin/push-info and bin/push-alert are thin wrappers around this file. Each group key lives in ~/.localrc: it
 # names who receives the message and goes in Pushover's `user=` field. The app token
 # stays in ~/.secrets/pushover and bin/push reads it on its own. ~/.localrc is not
 # sourced by non-interactive shells or SLURM jobs, so the key is picked out of the
@@ -22,16 +25,16 @@
 # Every message reads: title = agent session name, first body line = "folder ·
 # host", then the message.
 
-# bin/push-alert re-runs this script with _PUSH_KIND=alert.
-if [ "${_PUSH_KIND:-}" = alert ]; then
-    NAME=push-alert GROUP_VAR=PUSHOVER_ALERTS PRIORITY=2
-else
-    NAME=push-notify GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=1
-fi
+# bin/push-info and bin/push-alert re-run this script with _PUSH_KIND set.
+case "${_PUSH_KIND:-}" in
+    alert) NAME=push-alert  GROUP_VAR=PUSHOVER_ALERTS        PRIORITY=2 ;;
+    info)  NAME=push-info   GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=0 ;;
+    *)     NAME=push-notify GROUP_VAR=PUSHOVER_NOTIFICATIONS PRIORITY=1 ;;
+esac
 unset _PUSH_KIND
 
 [[ "$1" == "-h" || "$1" == "--help" ]] && {
-    sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
     exit 0
 }
 
