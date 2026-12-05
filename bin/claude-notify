@@ -6,6 +6,7 @@
 #   claude-notify --mark                        (UserPromptSubmit: start the clock)
 #   claude-notify --min-seconds 60 "Done"       (Stop: notify only for long turns)
 #   claude-notify "Awaiting your input"         (Notification: always notify)
+#   claude-notify --goal                        (Stop: a goal reached this turn, once)
 #   claude-notify --codex ...                   (the same from codex's hooks: Stop,
 #                                                PermissionRequest, UserPromptSubmit)
 #
@@ -26,6 +27,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --mark)        MODE=mark; shift ;;
         --codex)       AGENT=codex; shift ;;
+        --goal)        MODE=goal; shift ;;
         --min-seconds) MIN_SECONDS="$2"; shift 2 ;;
         *)             break ;;
     esac
@@ -55,8 +57,19 @@ if [ "$MODE" = mark ]; then
     mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
     date +%s > "$MARK" 2>/dev/null
     # opportunistic sweep so abandoned sessions do not accumulate
-    find "$STATE_DIR" -maxdepth 1 -name '*.start' -mtime +1 -delete 2>/dev/null
+    find "$STATE_DIR" -maxdepth 1 \( -name '*.start' -o -name '*.goal' \) -mtime +1 -delete 2>/dev/null
     exit 0
+fi
+
+# --goal (Stop, async): a goal reached in this turn is a result worth a look,
+# so it goes out as push-notify (priority 1), once per goal. Claude Code writes
+# its goal verdict while the turn stops, hence the short wait.
+GOAL=""
+if [ "$MODE" = goal ]; then
+    [ "$AGENT" = claude ] && sleep 5
+    GOAL=$(python3 -I ~/.dotfiles/bin/agent-goal-done "$AGENT" "${SESSION:-nosession}" \
+        "$(json_str transcript_path)" "$STATE_DIR" 2>/dev/null)
+    [ -n "$GOAL" ] || exit 0
 fi
 
 ELAPSED=""
@@ -74,6 +87,7 @@ fi
 
 MESSAGE=$(json_str message)
 MESSAGE="${MESSAGE:-$FALLBACK}"
+[ -n "$GOAL" ] && MESSAGE="Goal achieved: $GOAL"
 # codex's PermissionRequest names the tool awaiting approval
 TOOL=$(json_str tool_name)
 [ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL"
@@ -93,4 +107,6 @@ else
 fi
 # via the Notifications group, so push-route decides which devices get it.
 # No stdout: codex reads a Stop hook's output as its decision.
-exec ~/.dotfiles/bin/push-info "$MESSAGE" > /dev/null
+LEVEL=push-info
+[ -n "$GOAL" ] && LEVEL=push-notify
+exec ~/.dotfiles/bin/$LEVEL "$MESSAGE" > /dev/null

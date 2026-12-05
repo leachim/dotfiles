@@ -140,7 +140,7 @@ glob_scan_max_depth = 4
 enabled = true
 
 # Pushover pings, as in claude/settings.json: when a turn of 60 s or more ends,
-# and when codex asks for approval. bin/claude-notify --codex sends them via
+# when a /goal is achieved, and when codex asks for approval. bin/claude-notify --codex sends them via
 # push-info. Codex has no hook for "waiting on a question" (request_user_input).
 # Codex runs non-managed hooks only once they are trusted with /hooks.
 [[hooks.UserPromptSubmit]]
@@ -153,6 +153,11 @@ timeout = 5
 [[hooks.Stop.hooks]]
 type = "command"
 command = '~/.dotfiles/bin/claude-notify --codex --min-seconds 60 "Task completed"'
+async = true
+
+[[hooks.Stop.hooks]]
+type = "command"
+command = "~/.dotfiles/bin/claude-notify --codex --goal"
 async = true
 
 [[hooks.PermissionRequest]]

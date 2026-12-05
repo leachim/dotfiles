@@ -104,6 +104,11 @@
           },
           {
             "type": "command",
+            "command": "~/.dotfiles/bin/claude-notify --goal",
+            "async": true
+          },
+          {
+            "type": "command",
             "command": "~/.dotfiles/bin/claude-state idle"
           }
         ]
