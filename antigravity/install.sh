@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Antigravity CLI (agy) — install binary + safe global configuration (Linux only)
+# Antigravity CLI (agy) — install binary + safe global configuration
 #
 # agy replaced Gemini CLI, which Google closed to personal accounts on
 # 2026-06-18. It keeps its user config below ~/.gemini:
@@ -20,16 +20,23 @@
 # to every shell profile, which are tracked files here, and ~/.local/bin is on
 # PATH already.
 #
+# macOS: the binary goes to ~/.local/libexec/agy, off PATH, and runs only
+# through the agy() wrapper in aliases/aliases.symlink, which starts it inside
+# the sandbox profile `agy` of codex/requirements.macos.toml. Seatbelt does not
+# nest, so agy's own terminal sandbox cannot run in there: settings.macos.json
+# keeps agy out of auto mode, which would turn it on. `install.sh --update`
+# replaces the binary with the current release; agy cannot update itself from
+# inside the sandbox.
+#
 # Backs up existing files to $DOTFILES_BACKUP_DIR or ~/.gemini/*.backup
-
-if [ "$(uname -s)" = Darwin ]; then
-    echo "  agy: not installed on macOS -- no sandbox is configured for it here. Skipping."
-    exit 0
-fi
 
 GEMINI_DIR="$HOME/.gemini"
 DOTFILES_AGY="$HOME/.dotfiles/antigravity"
-AGY_BIN="$HOME/.local/bin/agy"
+if [ "$(uname -s)" = Darwin ]; then
+    AGY_BIN="$HOME/.local/libexec/agy"
+else
+    AGY_BIN="$HOME/.local/bin/agy"
+fi
 AGY_RELEASES="https://antigravity-cli-auto-updater-974169037036.us-central1.run.app"
 
 install_agy () {
@@ -38,8 +45,12 @@ install_agy () {
         arm64|aarch64) arch=arm64 ;;
         *) echo "  agy: unsupported architecture $(uname -m)" >&2; return 1 ;;
     esac
-    platform="linux_$arch"
-    if ldd /bin/ls 2>&1 | grep -q musl; then platform="${platform}_musl"; fi
+    if [ "$(uname -s)" = Darwin ]; then
+        platform="darwin_$arch"
+    else
+        platform="linux_$arch"
+        if ldd /bin/ls 2>&1 | grep -q musl; then platform="${platform}_musl"; fi
+    fi
 
     manifest=$(curl -fsSL "$AGY_RELEASES/manifests/$platform.json") || {
         echo "  agy: cannot fetch the release manifest; see https://antigravity.google/docs/install/?tab=cli" >&2
@@ -59,7 +70,12 @@ install_agy () {
     if ! curl -fsSL -o "$stage/payload" "$url"; then
         rm -rf "$stage"; echo "  agy: download failed" >&2; return 1
     fi
-    if [ "$(sha512sum "$stage/payload" | cut -d' ' -f1)" != "$sha512" ]; then
+    if command -v sha512sum > /dev/null 2>&1; then
+        sum=$(sha512sum "$stage/payload")
+    else
+        sum=$(shasum -a 512 "$stage/payload")
+    fi
+    if [ "${sum%% *}" != "$sha512" ]; then
         rm -rf "$stage"; echo "  agy: checksum mismatch, not installed" >&2; return 1
     fi
     case "$url" in
@@ -74,8 +90,17 @@ install_agy () {
 
 # Install the binary if not present. DOTFILES_LINK_ONLY (set by script/link)
 # skips this and only links config.
-if [ -z "$DOTFILES_LINK_ONLY" ] && ! command -v agy > /dev/null 2>&1 && [ ! -x "$AGY_BIN" ]; then
+if [ "$1" = --update ]; then
+    install_agy
+    exit
+fi
+if [ -z "$DOTFILES_LINK_ONLY" ] && [ ! -x "$AGY_BIN" ] &&
+   { [ "$(uname -s)" = Darwin ] || ! command -v agy > /dev/null 2>&1; }; then
     install_agy || exit 1
+fi
+
+if [ "$(uname -s)" = Darwin ] && ! grep -qxF '[permissions.agy]' /etc/codex/requirements.toml 2> /dev/null; then
+    echo "  agy: /etc/codex/requirements.toml has no agy profile; run codex/install.sh, agy does not start without it"
 fi
 
 mkdir -p "$GEMINI_DIR/config" "$GEMINI_DIR/antigravity-cli"
@@ -131,12 +156,17 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # so regex rules deny any command naming a .secrets path. agy matches a regex
 # rule token by token from the start of the command, each token anchored, so
 # there is one rule per token position, up to 12.
-python3 -I - "$DOTFILES_AGY/settings.json" "$GEMINI_DIR/antigravity-cli/settings.json" <<'EOF' || exit 1
+#
+# macOS adds the keys of settings.macos.json.
+if [ "$(uname -s)" = Darwin ]; then os_settings="$DOTFILES_AGY/settings.macos.json"; else os_settings=; fi
+python3 -I - "$GEMINI_DIR/antigravity-cli/settings.json" "$DOTFILES_AGY/settings.json" $os_settings <<'EOF' || exit 1
 import json, os, sys
 
-tracked_path, live_path = sys.argv[1:3]
-with open(tracked_path) as f:
-    tracked = json.load(f)
+live_path, *tracked_paths = sys.argv[1:]
+tracked = {}
+for path in tracked_paths:
+    with open(path) as f:
+        tracked.update(json.load(f))
 try:
     with open(live_path) as f:
         live = json.load(f)
@@ -168,5 +198,5 @@ if json.dumps(live, sort_keys=True) != before:
         json.dump(live, f, indent=2)
         f.write("\n")
     os.replace(tmp, live_path)
-    print("  Merged", tracked_path, "into", live_path)
+    print("  Merged", *tracked_paths, "into", live_path)
 EOF

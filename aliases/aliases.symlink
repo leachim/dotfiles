@@ -200,13 +200,19 @@ opencode() (
     AI_AGENT=opencode command opencode "$@"
 )
 
-# Antigravity CLI (agy, the successor of Gemini CLI) is set up on Linux only
-# (antigravity/install.sh): no sandbox is configured for it, so like opencode
-# it does not run on macOS.
+# Antigravity CLI (agy, the successor of Gemini CLI). On macOS the whole
+# process runs inside the sandbox profile `agy` of codex/requirements.macos.toml
+# (root-owned as /etc/codex/requirements.toml), with the directory it starts in
+# as the workspace; the binary is off PATH (antigravity/install.sh), so this
+# wrapper is the way to start it. The GIT_CONFIG_* values are those codex sets
+# for its own shells in codex/config.toml.
 agy() {
     if [ "$(uname -s)" = Darwin ]; then
-        echo "agy: not set up on macOS -- no sandbox is configured for it. Use claude or codex." >&2
-        return 1
+        AI_AGENT=agy GIT_CONFIG_GLOBAL=/etc/codex/gitconfig GIT_CONFIG_COUNT=2 \
+            GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf GIT_CONFIG_VALUE_0=git@github.com: \
+            GIT_CONFIG_KEY_1=credential.https://github.com.helper GIT_CONFIG_VALUE_1='!gh auth git-credential' \
+            command codex sandbox -P agy --include-managed-config -- "$HOME/.local/libexec/agy" "$@"
+        return
     fi
     AI_AGENT=agy command agy "$@"
 }

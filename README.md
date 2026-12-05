@@ -32,7 +32,7 @@ Bootstrap will prompt you for:
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
    - Each automation in `automations/` (hourly launchd agents; macOS only), one prompt per automation
    - opencode config (Linux only)
-   - Antigravity CLI (agy) and its config (Linux only)
+   - Antigravity CLI (agy) and its config
    - pixi
    - GitHub CLI (gh)
 
@@ -66,7 +66,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── claude/            Claude Code config (CLAUDE.md, settings.json, accounts/ seeds)
 ├── codex/             Codex CLI config (config.toml)
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
-├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json; Linux only)
+├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json)
 ├── docker/            Docker aliases (*.zsh, auto-sourced)
 ├── functions/         Autoloaded zsh functions and completions
 ├── gh/                GitHub CLI installer (Linux; macOS uses Brewfile)
@@ -166,11 +166,21 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.
 - Antigravity CLI (`agy`, which replaced Gemini CLI when Google closed that to
-  personal accounts) is set up on Linux only, with no sandbox configured; macOS
-  is handled as for opencode. `antigravity/install.sh` downloads the binary to
-  `~/.local/bin/agy` the way Google's installer does (release manifest, SHA-512
-  check) but skips its `agy install` step, which appends a PATH line to every
-  shell profile. agy keeps its config below `~/.gemini`: the installer links
+  personal accounts). `antigravity/install.sh` downloads the binary the way
+  Google's installer does (release manifest, SHA-512 check) but skips its
+  `agy install` step, which appends a PATH line to every shell profile. On
+  Linux it goes to `~/.local/bin/agy` and runs with no sandbox. On macOS it
+  goes to `~/.local/libexec/agy`, off PATH, and the `agy()` wrapper runs the
+  whole process under `codex sandbox` with the profile `agy` of
+  `codex/requirements.macos.toml`: the codex boundary plus write access to
+  `~/.gemini`. agy's own terminal sandbox is not used there: it has no
+  root-owned settings, an approved command leaves it, and Seatbelt does not
+  nest, so `antigravity/settings.macos.json` starts agy in `accept-edits`
+  mode instead of `auto`, which would switch it on. Inside the sandbox agy
+  cannot read `~/.secrets/pushover`, so it sends no pings, cannot open a
+  browser, and cannot replace its binary (`script/update` does). Sign in once
+  outside it with `~/.local/libexec/agy`; `codex sandbox --log-denials` shows
+  what a failing command was refused. agy keeps its config below `~/.gemini`: the installer links
   `GEMINI.md` and `config/hooks.json`, and merges `antigravity/settings.json`
   into `antigravity-cli/settings.json`, a file agy rewrites itself. The merged
   `permissions.deny` rules refuse `sudo` and host control, `gh repo delete`,
@@ -299,7 +309,7 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | Claude Code | Yes | Yes |
 | Codex CLI | Yes | Yes |
 | opencode | -- | Yes |
-| Antigravity CLI | -- | Yes |
+| Antigravity CLI | Yes | Yes |
 
 ## Prerequisites
 

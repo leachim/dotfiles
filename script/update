@@ -189,11 +189,17 @@ update_opencode () {
   fi
 }
 
-# Antigravity CLI, Linux only (antigravity/install.sh). It also updates itself
-# in the background during regular runs.
+# Antigravity CLI (antigravity/install.sh). On Linux it also updates itself in
+# the background during regular runs; on macOS it runs sandboxed and cannot
+# replace its own binary, so the installer fetches the current release.
 update_agy () {
   if [ "$(uname -s)" = Darwin ]; then
-    skip "agy (not installed on macOS)"
+    if [ -x "$HOME/.local/libexec/agy" ]; then
+      info "agy update"
+      sh "$HOME/.dotfiles/antigravity/install.sh" --update && success "agy"
+    else
+      skip "agy (not installed)"
+    fi
   elif command -v agy >/dev/null 2>&1; then
     info "agy update"
     agy update

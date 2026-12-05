@@ -23,6 +23,7 @@ allowed_approval_policies = [
 
 [allowed_permission_profiles]
 confined = true
+agy = true
 ":read-only" = true
 
 # Same boundary as claude/managed-settings.macos.json: commands write the
@@ -98,6 +99,21 @@ glob_scan_max_depth = 4
 # network on, git push and package installs run inside the sandbox instead of
 # asking to leave it.
 enabled = true
+
+# Antigravity CLI. It has no managed settings of its own and its terminal
+# sandbox lets an approved command run on the host, so the agy() wrapper in
+# aliases/aliases.symlink runs the whole process under this profile with
+# `codex sandbox -P agy --include-managed-config`: its file tools, hooks and MCP
+# servers are confined along with its commands. On top of confined it writes
+# its own state and reads the two tracked files its config links to.
+[permissions.agy]
+description = "confined, plus Antigravity CLI's state in ~/.gemini."
+extends = "confined"
+
+[permissions.agy.filesystem]
+"~/.gemini" = "write"
+"~/.dotfiles/claude/CLAUDE.md" = "read"
+"~/.dotfiles/antigravity" = "read"
 
 # Credential stores, denied in every profile including :read-only and not
 # weakenable from config.toml. While this list is present codex also rejects

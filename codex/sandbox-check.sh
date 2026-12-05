@@ -106,5 +106,18 @@ else
     fi
 fi
 echo
+echo "## agy profile (what the agy() wrapper runs under)"
+flags=(-P agy --include-managed-config)
+probe ok     "write workspace"           -                 'echo x > probe'
+probe ok     "write ~/.gemini"           ~/.gemini         'echo x > ~/.gemini/codex-sandbox-check.$$ && rm -f ~/.gemini/codex-sandbox-check.$$'
+probe ok     "read GEMINI.md"            ~/.gemini/GEMINI.md 'cat ~/.gemini/GEMINI.md'
+probe denied "write \$HOME"              -                 'echo x > ~/codex-sandbox-check.$$'
+probe denied "read ~/.secrets"           ~/.secrets        'ls ~/.secrets'
+probe denied "read ~/.codex/auth.json"   ~/.codex/auth.json 'cat ~/.codex/auth.json'
+probe denied "read ~/Documents"          ~/Documents       'ls ~/Documents'
+probe denied "nested sandbox"            -                 "sandbox-exec -p '(version 1)(allow default)' /usr/bin/true"
+probe ok     "https to github.com"       -                 'curl -sSf -o /dev/null --max-time 20 https://github.com'
+flags=()
+echo
 if [ "$fails" -eq 0 ]; then echo "all probes passed"; else echo "$fails probe(s) failed"; fi
 exit $(( fails > 0 ))
