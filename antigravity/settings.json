@@ -14,5 +14,9 @@
       "command(service)",
       "command(gh repo delete)"
     ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "python3 -I \"$HOME/.dotfiles/antigravity/statusline.py\""
   }
 }

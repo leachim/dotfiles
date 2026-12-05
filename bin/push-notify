@@ -63,7 +63,8 @@ MESSAGE="$1"; shift
 # The agent session this was sent from, by its name: Claude Code exports
 # CLAUDE_CODE_SESSION_ID and bin/statusline.sh caches the session's name under
 # it; codex exports CODEX_THREAD_ID and keeps thread names in session_index.jsonl;
-# Antigravity CLI sessions have no name, claude-notify passes AGY_CONVERSATION_ID.
+# Antigravity CLI: claude-notify passes AGY_CONVERSATION_ID and
+# antigravity/statusline.py caches the conversation title under it.
 # Unnamed sessions fall back to the tmux window, then to the id's first 8 chars.
 session_name() {
     local id name=""
@@ -77,6 +78,7 @@ session_name() {
             tail -1 | sed -n 's/.*"thread_name":"\([^"]*\)".*/\1/p')
     elif [ -n "${AGY_CONVERSATION_ID:-}" ]; then
         id=${AGY_CONVERSATION_ID//[^A-Za-z0-9_-]/}
+        name=$(head -1 "$HOME/.cache/claude-state/$id.name" 2>/dev/null)
     else
         return 0
     fi

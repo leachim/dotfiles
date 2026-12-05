@@ -190,7 +190,9 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   rules, which simple indirection defeats. `hooks.json`
   carries the Pushover ping for a turn of 60 s or more through
   `bin/claude-notify --agy` (`PreInvocation`/`Stop`); agy has no hook event
-  for an approval prompt or a question, so those are not pinged. Sign in by
+  for an approval prompt or a question, so those are not pinged. `settings.json` also sets the status line,
+  `antigravity/statusline.py`, laid out like the Claude Code and Codex ones.
+  Sign in by
   running `agy` once: over SSH it prints a URL to open locally and takes the
   code back. `agy-api` (eu) runs it on the key in `~/.secrets/gemini` instead.
 
