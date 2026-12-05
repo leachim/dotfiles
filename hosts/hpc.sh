@@ -46,7 +46,7 @@ alias qwsqd="watch -n 10 -d 'squeue -u \$(whoami) -o \"%.14i %.20j %.2t %.10M %.
 # Skip heavy cluster initialization for AI agents
 # Module loads can hang if cluster services are slow/unresponsive
 # Any non-empty AI_AGENT means an agent is driving this shell. Each tool sets its
-# own name -- Claude Code its own identifier, "codex", "opencode" and "gemini"
+# own name -- Claude Code its own identifier, "codex", "opencode" and "agy"
 # from the wrappers in aliases/aliases.symlink -- so test for "set at all", never for one
 # specific value. Set AI_AGENT=0 to force the human path.
 if [ -z "$AI_AGENT" ] || [ "$AI_AGENT" = "0" ]; then

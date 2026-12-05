@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "read_file(~/.secrets)",
+      "command(regex:.*\\.secrets.*)",
+      "command(sudo)",
+      "command(su)",
+      "command(shutdown)",
+      "command(reboot)",
+      "command(systemctl)",
+      "command(service)",
+      "command(gh repo delete)"
+    ]
+  }
+}

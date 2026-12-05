@@ -189,23 +189,17 @@ update_opencode () {
   fi
 }
 
-# Gemini CLI, Linux only (gemini/install.sh). A copy installed with bun is
-# updated with bun's other global packages; this covers the npm one.
-update_gemini () {
-  local bin
-  bin=$(command -v gemini 2>/dev/null || true)
+# Antigravity CLI, Linux only (antigravity/install.sh). It also updates itself
+# in the background during regular runs.
+update_agy () {
   if [ "$(uname -s)" = Darwin ]; then
-    skip "gemini (not installed on macOS)"
-  elif [ -z "$bin" ]; then
-    skip "gemini (not installed)"
-  elif [ "${bin#"$HOME/.bun/"}" != "$bin" ]; then
-    skip "gemini (updated with the bun global packages)"
-  elif command -v npm >/dev/null 2>&1; then
-    info "npm install -g @google/gemini-cli@latest"
-    npm install -g @google/gemini-cli@latest
-    success "gemini"
+    skip "agy (not installed on macOS)"
+  elif command -v agy >/dev/null 2>&1; then
+    info "agy update"
+    agy update
+    success "agy"
   else
-    skip "gemini (npm not found)"
+    skip "agy (not installed)"
   fi
 }
 
@@ -358,7 +352,7 @@ step "tmux plugins" update_tpm
 step "starship" update_starship
 step "claude" update_claude
 step "opencode" update_opencode
-step "gemini" update_gemini
+step "agy" update_agy
 step "pixi" update_pixi
 step "uv" update_uv
 step "bun" update_bun

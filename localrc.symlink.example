@@ -8,7 +8,7 @@
 #   secrets                     every service, into your interactive shell
 #   secrets openrouter          just that one
 #   claude-op / opencode /      each names the services its tool needs, in a
-#   gemini-api                    subshell
+#   agy-api                       subshell
 #   bin/push                    reads ~/.secrets/pushover directly
 #   bin/slac                    reads ~/.secrets/slack directly
 

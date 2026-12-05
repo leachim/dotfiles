@@ -1,0 +1,18 @@
+{
+  "pushover-pings": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "~/.dotfiles/bin/claude-notify --agy --mark",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "~/.dotfiles/bin/claude-notify --agy --min-seconds 60 \"Task completed\"",
+        "timeout": 10
+      }
+    ]
+  }
+}

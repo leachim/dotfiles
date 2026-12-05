@@ -31,8 +31,10 @@ if [ -n "$BASH_VERSION" ]; then
     fi
 fi
 
-# Loads GEMINI_API_KEY from ~/.secrets/gemini for this one process.
-gemini-api() ( secrets gemini; gemini "$@" )
+# Runs agy on a Gemini API key instead of the Google sign-in: loads
+# GEMINI_API_KEY from ~/.secrets/gemini for this one process. agy uses the key
+# only with modelProvider set, here for the session and never saved.
+agy-api() ( secrets gemini; agy --settings '{"modelProvider":"gemini"}' "$@" )
 
 _dotfiles_is_login_shell=false
 if [ -n "$BASH_VERSION" ]; then
@@ -59,7 +61,7 @@ devmods() {
 # Skip heavy cluster initialization for AI agents
 # Module loads can hang if cluster services are slow/unresponsive
 # Any non-empty AI_AGENT means an agent is driving this shell. Each tool sets its
-# own name -- Claude Code its own identifier, "codex", "opencode" and "gemini"
+# own name -- Claude Code its own identifier, "codex", "opencode" and "agy"
 # from the wrappers in aliases/aliases.symlink -- so test for "set at all", never for one
 # specific value. Set AI_AGENT=0 to force the human path.
 if [ -z "$AI_AGENT" ] || [ "$AI_AGENT" = "0" ]; then

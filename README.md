@@ -32,14 +32,14 @@ Bootstrap will prompt you for:
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
    - Each automation in `automations/` (hourly launchd agents; macOS only), one prompt per automation
    - opencode config (Linux only)
-   - Gemini CLI and its config (Linux only)
+   - Antigravity CLI (agy) and its config (Linux only)
    - pixi
    - GitHub CLI (gh)
 
 ## Updating
 
 After pulling on a machine that is already set up, run `script/link`. It refreshes
-the `*.symlink` files and re-runs the claude/codex/opencode/gemini/ghostty/hammerspoon config linkers, so new
+the `*.symlink` files and re-runs the claude/codex/opencode/antigravity/ghostty/hammerspoon config linkers, so new
 files in this repo (a new skill, a new config) get linked. It is idempotent and
 installs no packages. On macOS it also refreshes the Claude Code and codex managed
 sandbox settings: when the tracked copy has changed it prints the diff and asks for sudo.
@@ -66,7 +66,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── claude/            Claude Code config (CLAUDE.md, settings.json, accounts/ seeds)
 ├── codex/             Codex CLI config (config.toml)
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
-├── gemini/            Gemini CLI installer and config (settings.json, policies; Linux only)
+├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json; Linux only)
 ├── docker/            Docker aliases (*.zsh, auto-sourced)
 ├── functions/         Autoloaded zsh functions and completions
 ├── gh/                GitHub CLI installer (Linux; macOS uses Brewfile)
@@ -142,7 +142,7 @@ Each `*/install.sh` is run by `script/install` with an interactive prompt. They 
 ### AI coding tools
 
 Four CLIs are configured here: Claude Code (`claude/`), Codex (`codex/`),
-opencode (`opencode/`) and Gemini CLI (`gemini/`). Each has its own `install.sh`
+opencode (`opencode/`) and Antigravity CLI (`antigravity/`). Each has its own `install.sh`
 that installs the CLI if missing and symlinks config out of this repo.
 
 On macOS, agents may write only inside the directory they were started in, so an
@@ -165,20 +165,23 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   which rejects full-access sandbox modes however codex is launched.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.
-- Gemini CLI is set up on Linux only, with no sandbox configured; macOS is
-  handled as for opencode. `gemini/install.sh` installs `@google/gemini-cli`
-  (bun where it runs, else npm) and links `settings.json`, `GEMINI.md` and
-  `policies/dotfiles.toml` into `~/.gemini`. The policy file denies tool calls
-  that name a `.secrets` path, `sudo` and host control, and `gh repo delete`.
-  `settings.json` carries the Pushover hooks through `bin/claude-notify
-  --gemini`: a turn of 60 s or more (`BeforeAgent`/`AfterAgent`) and every
-  approval prompt, question or plan approval (`Notification`). Gemini rewrites
-  `settings.json` through the link when a setting is changed in its TUI (the
-  auth method included), which shows up as a diff here. A Mac that got
-  `gemini` from the old `bun/packages.txt` entry keeps the binary until
-  `bun remove -g @google/gemini-cli`.
+- Antigravity CLI (`agy`, which replaced Gemini CLI when Google closed that to
+  personal accounts) is set up on Linux only, with no sandbox configured; macOS
+  is handled as for opencode. `antigravity/install.sh` downloads the binary to
+  `~/.local/bin/agy` the way Google's installer does (release manifest, SHA-512
+  check) but skips its `agy install` step, which appends a PATH line to every
+  shell profile. agy keeps its config below `~/.gemini`: the installer links
+  `GEMINI.md` and `config/hooks.json`, and merges `antigravity/settings.json`
+  into `antigravity-cli/settings.json`, a file agy rewrites itself. The merged
+  `permissions.deny` rules refuse reads of `~/.secrets`, commands that name a
+  `.secrets` path, `sudo` and host control, and `gh repo delete`. `hooks.json`
+  carries the Pushover ping for a turn of 60 s or more through
+  `bin/claude-notify --agy` (`PreInvocation`/`Stop`); agy has no hook event
+  for an approval prompt or a question, so those are not pinged. Sign in by
+  running `agy` once: over SSH it prints a URL to open locally and takes the
+  code back. `agy-api` (eu) runs it on the key in `~/.secrets/gemini` instead.
 
-Claude Code, Codex, opencode and Gemini CLI share one set of instructions.
+Claude Code, Codex, opencode and Antigravity CLI share one set of instructions.
 `claude/CLAUDE.md` is the single source, linked to `~/.claude/CLAUDE.md`,
 `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`,
 so the personality and safety rules cannot drift apart. Edit that one file to
@@ -217,7 +220,7 @@ it to skip slow cluster module loads. It does not gate credentials — see
 | Claude Code | `claude-code_<version>_agent` | Claude Code itself; its own value wins over any `env` in settings |
 | Codex | `codex` | `codex()` wrapper, plus `shell_environment_policy` in `codex/config.toml` |
 | opencode | `opencode` | `opencode()` wrapper in `aliases/aliases.symlink` |
-| Gemini CLI | `gemini` | `gemini()` wrapper in `aliases/aliases.symlink` |
+| Antigravity CLI | `agy` | `agy()` wrapper in `aliases/aliases.symlink` |
 
 The checks test whether `AI_AGENT` is set at all, not for one specific value,
 because the tools name themselves differently. Set `AI_AGENT=0` to force the
@@ -266,7 +269,7 @@ secrets openrouter      # just that one
 | `~/.secrets/cloudflare` | `claude-op`, wrangler |
 | `~/.secrets/openrouter` | `claude-op` |
 | `~/.secrets/opencode` | `opencode()` |
-| `~/.secrets/gemini` | `gemini-api` |
+| `~/.secrets/gemini` | `agy-api` |
 | `~/.secrets/pushover` | `bin/push`, which reads the file directly |
 | `~/.secrets/github` | nothing — drop it once `gh auth login` is in use |
 
@@ -291,7 +294,7 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | Claude Code | Yes | Yes |
 | Codex CLI | Yes | Yes |
 | opencode | -- | Yes |
-| Gemini CLI | -- | Yes |
+| Antigravity CLI | -- | Yes |
 
 ## Prerequisites
 

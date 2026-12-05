@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pushover pings from Claude Code, codex and Gemini CLI hooks. push-info /
+# Pushover pings from Claude Code, codex and Antigravity CLI hooks. push-info /
 # push-notify lay them out: session name as title, then "folder · host", then
 # the message.
 #
@@ -19,16 +19,17 @@
 #   claude-notify --answered                 PostToolUse on the same tools
 #   claude-notify --failure                  StopFailure: the turn ended on an error
 #
-# Gemini CLI (--gemini, see gemini/settings.json) has other event names and no
-# async hooks:
-#   claude-notify --gemini --mark                             BeforeAgent
-#   claude-notify --gemini --min-seconds 60 "Task completed"  AfterAgent
-#   claude-notify --gemini "Awaiting your approval"           Notification: an
-#                                            approval prompt, a question (ask_user)
-#                                            or a plan to approve (exit_plan_mode)
-# It waits for every hook and parses whatever one prints, on stderr too, so
-# with --gemini nothing is printed, the push is sent in the background and the
-# exit status is always 0 (2 from AfterAgent would make gemini retry the turn).
+# Antigravity CLI (--agy, see antigravity/hooks.json) has other event names, a
+# camelCase payload and no async hooks:
+#   claude-notify --agy --mark                             PreInvocation
+#   claude-notify --agy --min-seconds 60 "Task completed"  Stop
+# PreInvocation fires before every model call, not once per prompt, so --mark
+# keeps a clock that is already running; Stop consumes it. A cancelled turn
+# sends nothing, one that ended on an error is a push-notify. agy has no event
+# for an approval prompt or a question, so those are not pinged.
+# It waits for every hook and reads its stdout as JSON, so with --agy the
+# answer is printed first, the push is sent in the background and the exit
+# status is always 0.
 #
 # The hook's own `message` field wins over the argument when present.
 #
@@ -52,13 +53,20 @@ while [ $# -gt 0 ]; do
         --answered)    MODE=answered; shift ;;
         --failure)     MODE=failure; shift ;;
         --codex)       AGENT=codex; shift ;;
-        --gemini)      AGENT=gemini; exec 2>/dev/null; shift ;;
+        --agy)         AGENT=agy; exec 2>/dev/null; shift ;;
         --goal)        GOAL_CHECK=1; shift ;;
         --min-seconds) MIN_SECONDS="$2"; shift 2 ;;
         *)             break ;;
     esac
 done
 FALLBACK="${1:-Claude Code}"
+
+# agy parses the hook's stdout: {} for PreInvocation; for Stop any decision
+# other than "continue" lets the agent stop.
+if [ "$AGENT" = agy ]; then
+    if [ "$MODE" = mark ]; then echo '{}'; else echo '{"decision":"allow"}'; fi
+    exec >/dev/null
+fi
 
 # Hooks feed JSON on stdin; guard against a terminal so manual runs don't hang.
 INPUT=""
@@ -75,7 +83,7 @@ json_str() {
     fi
 }
 
-SESSION=$(json_str session_id)
+if [ "$AGENT" = agy ]; then SESSION=$(json_str conversationId); else SESSION=$(json_str session_id); fi
 SESSION="${SESSION//[^A-Za-z0-9_-]/}"          # it lands in a path; keep it boring
 MARK="$STATE_DIR/${SESSION:-nosession}.start"
 ASKED="$STATE_DIR/${SESSION:-nosession}.ask"
@@ -83,6 +91,8 @@ mkdir -p "$STATE_DIR" 2>/dev/null && chmod 700 "$STATE_DIR" 2>/dev/null
 
 case "$MODE" in
     mark)
+        # agy marks before every model call: keep the clock of a running turn
+        [ "$AGENT" = agy ] && [ -e "$MARK" ] && exit 0
         date +%s > "$MARK" 2>/dev/null
         rm -f "$ASKED" 2>/dev/null
         # opportunistic sweep so abandoned sessions do not accumulate
@@ -153,12 +163,12 @@ case "$MODE" in
         # codex's PermissionRequest names the tool awaiting approval
         TOOL=$(json_str tool_name)
         [ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL"
-        # gemini's Notification carries the kind of prompt in details.type; its
-        # message ("Tool <title> requires execution") names the tool otherwise.
-        if [ "$AGENT" = gemini ]; then
-            case "$INPUT" in
-                *'"type":"ask_user"'*)       MESSAGE="Asking you a question" ;;
-                *'"type":"exit_plan_mode"'*) MESSAGE="Plan ready for your approval" ;;
+        # agy's Stop names why the loop ended
+        if [ "$AGENT" = agy ]; then
+            case "$(json_str terminationReason)" in
+                USER_CANCELED) exit 0 ;;
+                ERROR) LEVEL=push-notify
+                       MESSAGE="Stopped on an error: $(json_str error | tr '\n' ' ' | cut -c1-140)" ;;
             esac
         fi ;;
 esac
@@ -169,9 +179,9 @@ CWD=$(json_str cwd)
 if [ "$AGENT" = codex ]; then
     unset CLAUDE_CODE_SESSION_ID
     [ -n "$SESSION" ] && export CODEX_THREAD_ID="$SESSION"
-elif [ "$AGENT" = gemini ]; then
+elif [ "$AGENT" = agy ]; then
     unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID
-    [ -n "$SESSION" ] && export GEMINI_SESSION_ID="$SESSION"
+    [ -n "$SESSION" ] && export AGY_CONVERSATION_ID="$SESSION"
     ~/.dotfiles/bin/$LEVEL "$MESSAGE" > /dev/null 2>&1 &
     exit 0
 else
