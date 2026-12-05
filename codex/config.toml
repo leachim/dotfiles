@@ -45,6 +45,28 @@ GIT_CONFIG_VALUE_1 = "!gh auth git-credential"
 "gpt-5.3-codex" = "gpt-5.4"
 "gpt-5.4" = "gpt-5.6-terra"
 
+# Pushover pings, as in claude/settings.json: when a turn of 60 s or more ends,
+# and when codex asks for approval. bin/claude-notify --codex sends them via
+# push-info. Codex has no hook for "waiting on a question" (request_user_input).
+# Codex runs non-managed hooks only once they are trusted with /hooks.
+[[hooks.UserPromptSubmit]]
+[[hooks.UserPromptSubmit.hooks]]
+type = "command"
+command = "~/.dotfiles/bin/claude-notify --codex --mark"
+timeout = 5
+
+[[hooks.Stop]]
+[[hooks.Stop.hooks]]
+type = "command"
+command = '~/.dotfiles/bin/claude-notify --codex --min-seconds 60 "Task completed"'
+async = true
+
+[[hooks.PermissionRequest]]
+[[hooks.PermissionRequest.hooks]]
+type = "command"
+command = '~/.dotfiles/bin/claude-notify --codex "Awaiting your approval"'
+async = true
+
 [features]
 tui_extensions_statusline = true
 

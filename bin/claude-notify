@@ -1,11 +1,13 @@
 #!/bin/bash
-# Push notification wrapper for Claude Code hooks.
+# Push notification wrapper for Claude Code and codex hooks.
 # push-info (priority 0) adds the origin: session name as title, then folder and host.
 #
 # Usage:
 #   claude-notify --mark                        (UserPromptSubmit: start the clock)
 #   claude-notify --min-seconds 60 "Done"       (Stop: notify only for long turns)
 #   claude-notify "Awaiting your input"         (Notification: always notify)
+#   claude-notify --codex ...                   (the same from codex's hooks: Stop,
+#                                                PermissionRequest, UserPromptSubmit)
 #
 # The hook's own `message` field wins over the argument when present.
 #
@@ -18,10 +20,12 @@
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/claude-notify-$(id -u)"
 
 MODE=notify
+AGENT=claude
 MIN_SECONDS="${CLAUDE_NOTIFY_MIN_SECONDS:-0}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --mark)        MODE=mark; shift ;;
+        --codex)       AGENT=codex; shift ;;
         --min-seconds) MIN_SECONDS="$2"; shift 2 ;;
         *)             break ;;
     esac
@@ -70,6 +74,9 @@ fi
 
 MESSAGE=$(json_str message)
 MESSAGE="${MESSAGE:-$FALLBACK}"
+# codex's PermissionRequest names the tool awaiting approval
+TOOL=$(json_str tool_name)
+[ "$AGENT" = codex ] && [ -n "$TOOL" ] && MESSAGE="$MESSAGE: $TOOL"
 
 [ -n "$ELAPSED" ] && MESSAGE="$MESSAGE (${ELAPSED})"
 
@@ -78,6 +85,12 @@ MESSAGE="${MESSAGE:-$FALLBACK}"
 # so hand it both from the hook's input.
 CWD=$(json_str cwd)
 [ -n "$CWD" ] && cd "$CWD" 2>/dev/null
-[ -n "$SESSION" ] && export CLAUDE_CODE_SESSION_ID="$SESSION"
-# via the Notifications group, so push-route decides which devices get it
-exec ~/.dotfiles/bin/push-info "$MESSAGE"
+if [ "$AGENT" = codex ]; then
+    unset CLAUDE_CODE_SESSION_ID
+    [ -n "$SESSION" ] && export CODEX_THREAD_ID="$SESSION"
+else
+    [ -n "$SESSION" ] && export CLAUDE_CODE_SESSION_ID="$SESSION"
+fi
+# via the Notifications group, so push-route decides which devices get it.
+# No stdout: codex reads a Stop hook's output as its decision.
+exec ~/.dotfiles/bin/push-info "$MESSAGE" > /dev/null
