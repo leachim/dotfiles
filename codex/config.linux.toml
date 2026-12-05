@@ -49,8 +49,10 @@ extends = ":workspace"
 # clusters ~/.cache/huggingface links to scratch, so codex/install.sh writes
 # its token files with the link resolved: see @hf-token-deny@ below), and
 # `**` is pre-expanded at sandbox startup down to glob_scan_max_depth. 4 covers
-# *secret* names up to four levels below $HOME; anything deeper is not denied. Paths that do not exist are skipped, so the list can name credentials
-# a host does not have.
+# *secret* names up to four levels below $HOME; anything deeper is not denied. 
+# The list can name credentials a host does not have: codex/install.sh drops
+# the literal paths that are missing (codex would mask them with placeholder
+# files it creates in $HOME, and racing helpers then fail to start).
 glob_scan_max_depth = 4
 ":root" = "read"
 "/Volumes" = "deny"

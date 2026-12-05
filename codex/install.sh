@@ -54,6 +54,31 @@ hf_token_deny () {
     printf '"%s/token" = "deny"\n"%s/stored_tokens" = "deny"\n' "$hf" "$hf"
 }
 
+# Drop deny lines for literal paths this host does not have. Codex masks a
+# missing deny path with a placeholder file it creates in place, and its
+# startup helpers race on creating it: the loser dies with "bwrap: Can't
+# create file at ...: Permission denied" and codex does not start. Globs are
+# expanded by codex itself and stay. The codex() wrapper re-runs this build
+# (--config-only) at each launch on Linux, so a credential file created later
+# is denied from the next launch on.
+drop_missing_denies () {
+    local line p f
+    while IFS= read -r line; do
+        case "$line" in
+            '"'*'" = "deny"')
+                p=${line#\"}; p=${p%%\"*}
+                case "$p" in
+                    *[*?[]*) ;;
+                    "~/"*|/*)
+                        f=$p
+                        case "$f" in "~/"*) f="$HOME/${f#\~/}" ;; esac
+                        [ -e "$f" ] || [ -L "$f" ] || continue ;;
+                esac ;;
+        esac
+        printf '%s\n' "$line"
+    done
+}
+
 build_codex_config () {
     local src=$1 dst=$2 tmp="$2.tmp.$$" hf_lines
     [ -f "$src" ] || return 0
@@ -64,7 +89,8 @@ build_codex_config () {
         backup_codex_item "$dst"
     fi
     {
-        HF_LINES="$hf_lines" awk '/^# @hf-token-deny@/ { print ENVIRON["HF_LINES"]; next } 1' "$src"
+        HF_LINES="$hf_lines" awk '/^# @hf-token-deny@/ { print ENVIRON["HF_LINES"]; next } 1' "$src" |
+            drop_missing_denies
         printf '\n%s\n' "$CODEX_LOCAL_MARK"
         if [ -f "$dst" ]; then awk -v m="$CODEX_LOCAL_MARK" 'found; $0 == m { found = 1 }' "$dst"; fi
     } > "$tmp" || { rm -f "$tmp"; return 1; }
@@ -76,6 +102,7 @@ build_codex_config () {
 
 if [ "$(uname -s)" = Darwin ]; then cfg=config.toml; else cfg=config.linux.toml; fi
 build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
+[ "$1" = --config-only ] && exit 0
 
 # Global instructions: the same file as Claude Code's and opencode's, so the
 # personality and safety rules cannot drift apart.
