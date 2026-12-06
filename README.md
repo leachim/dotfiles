@@ -147,7 +147,8 @@ that installs the CLI if missing and symlinks config out of this repo.
 
 On macOS, agents may write only inside the directory they were started in, so an
 agent can edit this repo only when started in `~/.dotfiles`. Network access is
-open. Linux hosts (HPC, bsse) get no extra restrictions.
+open. Linux hosts (HPC, bsse) get no such restriction; what each agent keeps
+there is listed below.
 
 - Claude Code: `claude/install.sh` copies `claude/managed-settings.macos.json` to
   `/Library/Application Support/ClaudeCode/managed-settings.json` (sudo; re-run
@@ -159,10 +160,15 @@ open. Linux hosts (HPC, bsse) get no extra restrictions.
   remotes are rewritten to HTTPS with `gh` as credential helper, because ssh
   cannot pass the sandbox proxy; other ssh remotes do not work from Claude on
   macOS. The file also carries iTerm2's Claude Code status hooks.
-- Codex: its `:workspace`-based permission profile limits writes to the workspace
-  and temp dirs on both platforms. On macOS, `codex/install.sh` also copies
+- Codex: on macOS its `:workspace`-based permission profile limits writes to the
+  workspace and temp dirs, and `codex/install.sh` copies
   `codex/requirements.macos.toml` to `/etc/codex/requirements.toml` (sudo),
-  which rejects full-access sandbox modes however codex is launched.
+  which rejects full-access sandbox modes however codex is launched. On Linux
+  (`codex/config.linux.toml`) the profile is loose: commands write `$HOME`, the
+  workspace and the temp dirs and read everything but `~/.secrets` and a short
+  list of credential paths. Scratch (`/ritom`, `/iopsstor`) is read-only except
+  the project's `Results`/`Data` folders the `codex()` wrapper grants; anything
+  else needs an approved prompt to leave or widen the sandbox.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.
 - Antigravity CLI (`agy`, which replaced Gemini CLI when Google closed that to

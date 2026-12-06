@@ -8,20 +8,18 @@
 model = "gpt-6.2-sol"
 model_reasoning_effort = "high"
 
-# Sandbox. Commands write the workspace and the temp dirs and read everything
-# except the credential paths denied in the profile below. This is a deny-list,
-# weaker than the $HOME allow-list of requirements.macos.toml: codex's Linux
-# backend (bubblewrap, checked on 0.170.0) never binds "read" grants under a
-# denied "~" back in, so with "~" = "deny" $HOME is an empty read-only tmpfs,
-# every deny mask inside it fails ("bwrap: Can't mkdir parents"), and codex
-# cannot even re-exec its own helper from ~/.config/nvm. Revisit when that
-# changes. There is no root-owned requirements layer without root, so nothing
-# pins this selection against CLI overrides here. Prompts that would run a
-# command outside the sandbox, or widen the sandbox mid-session, are
-# auto-rejected; command rules, MCP elicitations and skill scripts still
-# prompt.
+# Sandbox. Deliberately loose on Linux: commands read everything except the
+# credential paths denied in the profile below, and write $HOME, the workspace
+# and the temp dirs. What it is for: ~/.secrets stays unreadable, and scratch
+# (/ritom, /iopsstor) stays read-only apart from the project's Results/Data
+# folders the codex() wrapper grants (codex_project_dirs). A command that needs
+# more asks: codex prompts to run it outside the sandbox or to widen the
+# sandbox, and nothing leaves it without that approval. An approved
+# unsandboxed command is not confined at all, ~/.secrets included.
+# There is no root-owned requirements layer without root, so nothing pins this
+# selection against CLI overrides here.
 default_permissions = "confined"
-approval_policy = { granular = { sandbox_approval = false, request_permissions = false, rules = true, mcp_elicitations = true, skill_approval = true } }
+approval_policy = { granular = { sandbox_approval = true, request_permissions = true, rules = true, mcp_elicitations = true, skill_approval = true } }
 
 # AI_AGENT marks shells codex spawns as agent-driven, so hosts/*.sh skip slow
 # cluster init; the codex() wrapper in aliases/aliases.symlink sets it too, this
@@ -37,24 +35,25 @@ GIT_CONFIG_KEY_1 = "credential.https://github.com.helper"
 GIT_CONFIG_VALUE_1 = "!gh auth git-credential"
 
 [permissions.confined]
-description = "Workspace writes; reads everywhere except credential paths; no escalation."
+description = "Writes in $HOME, the workspace and project scratch; reads everywhere except credential paths; escalation on approval."
 extends = ":workspace"
 
 [permissions.confined.filesystem]
 # Paths must be absolute, ~/-relative, or :-prefixed -- codex rejects bare globs.
 #
-# bubblewrap masks each deny with a mount, which has two limits: a symlinked
-# path cannot be masked, and since 0.174 codex refuses to start at all when a
-# deny path runs through a writable symlink, even if the file is absent (on the
-# clusters ~/.cache/huggingface links to scratch, so codex/install.sh writes
-# its token files with the link resolved: see @hf-token-deny@ below), and
-# `**` is pre-expanded at sandbox startup down to glob_scan_max_depth. 4 covers
-# *secret* names up to four levels below $HOME; anything deeper is not denied. 
+# bubblewrap masks each deny with a mount, which has limits: a symlinked path
+# cannot be masked; since 0.174 codex refuses to start when a deny path runs
+# through a writable symlink, even if the file is absent (on the clusters
+# ~/.cache/huggingface links to scratch, so codex/install.sh writes its token
+# files with the link resolved: see @hf-token-deny@ below); and a path below
+# one already masked cannot be masked again. So there are no *secret* globs,
+# only literal paths: a glob that expanded to a file inside ~/.secrets stopped
+# codex from starting ("bwrap: Can't create file at ~/.secrets/...").
 # The list can name credentials a host does not have: codex/install.sh drops
 # the literal paths that are missing (codex would mask them with placeholder
 # files it creates in $HOME, and racing helpers then fail to start).
-glob_scan_max_depth = 4
 ":root" = "read"
+"~" = "write"
 "/Volumes" = "deny"
 "~/.ssh" = "deny"
 "~/.gnupg" = "deny"
@@ -75,59 +74,21 @@ glob_scan_max_depth = 4
 "~/.mozilla" = "deny"
 "~/.bash_history" = "deny"
 "~/.zsh_history" = "deny"
-# Any file or directory with "secret" in its name under $HOME, ~/.secrets
-# included. Globs are case-sensitive, `*` does not match a leading dot, and a
-# glob-matched directory hides nothing below it without the `/**` form, hence
-# twelve patterns. With `/**` alone a directory still lists its masked
-# entries, so ~/.secrets is also denied by its literal path, which hides the
-# names too. bwrap cannot mask files below a path it has already hidden, so
-# the `.secret*/**` pattern is spelled out to skip ~/.secrets: the other
-# .secret* names in $HOME, then any depth below it.
-# Every pattern is checked by codex sandbox. A symlink whose
-# name matches breaks sandbox startup -- bwrap cannot mask it. .env is
+# ~/.secrets by its literal path, which hides the names in it too. Files named
+# *secret* elsewhere are readable; credentials belong in ~/.secrets. .env is
 # deliberately NOT denied: job environment variables live there and the agents
-# need to wire them into job scripts. Real credentials belong in ~/.secrets,
-# which stays unreadable; the Pushover credentials the push commands read are
-# in ~/.notifications.
-"~/**/*secret*" = "deny"
-"~/**/*Secret*" = "deny"
-"~/**/*SECRET*" = "deny"
-"~/**/.*secret*" = "deny"
-"~/**/.*Secret*" = "deny"
-"~/**/.*SECRET*" = "deny"
-"~/**/secret*/**" = "deny"
-"~/**/Secret*/**" = "deny"
-"~/**/SECRET*/**" = "deny"
+# need to wire them into job scripts. The Pushover credentials the push
+# commands read are in ~/.notifications.
 "~/.secrets" = "deny"
-"~/.secret/**" = "deny"
-"~/.secret[!s]*/**" = "deny"
-"~/.secrets?*/**" = "deny"
-"~/?*/**/.secret*/**" = "deny"
-"~/.?*/**/.secret*/**" = "deny"
-"~/**/.Secret*/**" = "deny"
-"~/**/.SECRET*/**" = "deny"
 
 [permissions.confined.filesystem.":workspace_roots"]
 # :workspace keeps .git read-only, which turns every git commit into an
-# escalation request; with escalation off it would be impossible. Hooks and
+# escalation request. Hooks and
 # config stay read-only, as in bin/claude-write-guard: they run code outside
 # the sandbox.
 ".git" = "write"
 ".git/hooks" = "read"
 ".git/config" = "read"
-# Workspaces outside $HOME (cluster scratch, /Volumes) get the same rule.
-"**/*secret*" = "deny"
-"**/*Secret*" = "deny"
-"**/*SECRET*" = "deny"
-"**/.*secret*" = "deny"
-"**/.*Secret*" = "deny"
-"**/.*SECRET*" = "deny"
-"**/secret*/**" = "deny"
-"**/Secret*/**" = "deny"
-"**/SECRET*/**" = "deny"
-"**/.secret*/**" = "deny"
-"**/.Secret*/**" = "deny"
-"**/.SECRET*/**" = "deny"
 
 [permissions.confined.network]
 # Direct access, no domain proxy; claude allows every domain as well. With the
