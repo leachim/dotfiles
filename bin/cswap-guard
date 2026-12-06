@@ -4,15 +4,20 @@
 claude-swap's disabled flag only keeps an account out of rotation and
 auto-switch: an explicit `cswap switch <account>` still activates it. CodexBar's
 account switcher sends exactly that, so its claude-swap executable path points
-here instead of at cswap. An explicit switch to a disabled account is refused;
-everything else (list, usage, switches to enabled accounts) goes to the real
-cswap unchanged.
+here instead of at cswap. Two changes, everything else goes to the real cswap
+unchanged:
+
+- `list --json` gains `"supportsAccountSwitching": false`. CodexBar then treats
+  a click on an account as "show its usage" instead of "switch to it", so the
+  work account's usage is one click away and the live login never moves.
+- An explicit switch to a disabled account is refused, as a backstop.
 
 To switch to a disabled account on purpose, call cswap itself.
 CSWAP_REAL overrides the path of the real executable.
 """
 import json
 import os
+import subprocess
 import sys
 
 REAL = os.environ.get("CSWAP_REAL") or os.path.expanduser("~/.local/bin/cswap")
@@ -55,6 +60,25 @@ def disabled_account(target):
     return None
 
 
+def list_without_switching(argv):
+    """Run the real list and mark its JSON as not supporting account switching."""
+    try:
+        done = subprocess.run([REAL, *argv], stdout=subprocess.PIPE)
+    except OSError as e:
+        print(f"cswap-guard: cannot run {REAL}: {e}", file=sys.stderr)
+        return 127
+    out = done.stdout.decode("utf-8", "replace")
+    try:
+        payload = json.loads(out)
+    except ValueError:
+        payload = None
+    if isinstance(payload, dict) and "accounts" in payload:
+        payload["supportsAccountSwitching"] = False
+        out = json.dumps(payload) + "\n"
+    sys.stdout.write(out)
+    return done.returncode
+
+
 def main():
     argv = sys.argv[1:]
     target = switch_target(argv)
@@ -76,6 +100,8 @@ def main():
             )
         print(f"Error: {message}", file=sys.stderr)
         return 1
+    if ("list" in argv[:1] or "--list" in argv) and "--json" in argv:
+        return list_without_switching(argv)
     try:
         os.execv(REAL, [REAL, *argv])
     except OSError as e:
