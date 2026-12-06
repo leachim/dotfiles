@@ -195,9 +195,10 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # commands. ~/.notifications (Pushover credentials) is allowed for read_file,
 # and uv/venv directories are allowed for write_file so managed Python
 # interpreters and virtualenvs work inside the sandbox. The sandbox has no
-# network, so the tracked settings also allow git, sbatch, srun, the SLURM
-# queries and push-* commands, which then run outside it without a prompt, as
-# in claude/settings.json; force-pushes, scancel and scontrol are on ask. The
+# network, so the tracked settings also allow git, the SLURM commands and
+# push-*: agy's request to run one of them outside the sandbox is then granted
+# without a prompt. Force-pushes are on ask, which wins over the git allow;
+# the regex rules generated below catch the flag at any position. The
 # uv cache grant follows UV_CACHE_DIR (hosts/hostnames/eu.sh moves it).
 #
 # A command that leaves the sandbox is not checked against read_file rules,
@@ -229,9 +230,10 @@ for key, value in tracked.items():
             have = perms.setdefault(kind, [])
             have.extend(r for r in rules if r not in have)
             # A rule tracked under one kind leaves the other kinds, so moving
-            # it (allow -> ask) takes effect in a file merged earlier.
-            for other in perms:
-                if other != kind:
+            # it (allow <-> ask) takes effect in a file merged earlier. A deny
+            # added by hand on a host is never removed.
+            for other in ("allow", "ask"):
+                if other != kind and other in perms:
                     perms[other] = [r for r in perms[other] if r not in rules]
     else:
         live[key] = value
@@ -244,6 +246,14 @@ for kind in ("allow", "ask", "deny"):
 deny = perms.setdefault("deny", [])
 deny.append("read_file(%s)" % secrets)
 deny.extend("command(regex:%s)" % " ".join([".*"] * i + [r".*\.secrets.*"]) for i in range(12))
+# Force-pushes prompt wherever the flag stands: git, then any tokens, then
+# --force*, a short-flag group with f, or a +refspec. Same one-rule-per-token-
+# position form as the .secrets rules; ask wins over the command(git) allow.
+ask = perms.setdefault("ask", [])
+for i in range(1, 8):
+    rule = "command(regex:%s)" % " ".join(["git"] + [".*"] * i + [r"(--force.*|-[A-Za-z]*f[A-Za-z]*|\+.+)"])
+    if rule not in ask:
+        ask.append(rule)
 grants = [
     "read_file(%s)" % os.path.expanduser("~/.notifications"),
     "write_file(%s)" % os.path.expanduser("~/.local/share/uv"),

@@ -168,7 +168,8 @@ codex_project_dirs () {
     done | sort -u | awk 'k == "" || index($0, k "/") != 1 { print; k = $0 }'
 }
 # CODEX_NO_DAEMON=1 (set in hosts/hostnames/*.sh) runs without the shared
-# background app-server. The sandbox writes only the workspace and temp dirs;
+# background app-server. The sandbox writes only the workspace and temp dirs
+# (on Linux also $HOME, see codex/config.linux.toml);
 # the project's data folders (codex_project_dirs) are added as write grants at
 # launch, so datasets and run outputs can go to scratch rather than into the
 # checkout. Other projects' folders and the rest of scratch stay read-only.

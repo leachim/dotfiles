@@ -9,14 +9,14 @@
       "command(sacct)",
       "command(sinfo)",
       "command(sbatch)",
-      "command(srun)"
+      "command(srun)",
+      "command(scancel)",
+      "command(scontrol)"
     ],
     "ask": [
       "command(git push --force)",
       "command(git push --force-with-lease)",
-      "command(git push -f)",
-      "command(scancel)",
-      "command(scontrol)"
+      "command(git push -f)"
     ],
     "deny": [
       "command(sudo)",

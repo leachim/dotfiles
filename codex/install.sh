@@ -92,7 +92,14 @@ build_codex_config () {
         HF_LINES="$hf_lines" awk '/^# @hf-token-deny@/ { print ENVIRON["HF_LINES"]; next } 1' "$src" |
             drop_missing_denies
         printf '\n%s\n' "$CODEX_LOCAL_MARK"
-        if [ -f "$dst" ]; then awk -v m="$CODEX_LOCAL_MARK" 'found; $0 == m { found = 1 }' "$dst"; fi
+        if [ -f "$dst" ]; then
+            awk -v m="$CODEX_LOCAL_MARK" 'found; $0 == m { found = 1 }' "$dst"
+            # Hook trust (/hooks) is written as [hooks.state."..."] tables next
+            # to the tracked [[hooks.*]] tables, above the marker: move them
+            # into the tail, or every launch asks to trust the hooks again.
+            awk -v m="$CODEX_LOCAL_MARK" '$0 == m { exit }
+                /^\[/ { keep = ($0 ~ /^\[hooks\.state[].]/) } keep' "$dst"
+        fi
     } > "$tmp" || { rm -f "$tmp"; return 1; }
     if [ -f "$dst" ] && cmp -s "$tmp" "$dst"; then rm -f "$tmp"; return 0; fi
     if [ -f "$dst" ]; then diff -u "$dst" "$tmp" | sed 's/^/    /'; fi
