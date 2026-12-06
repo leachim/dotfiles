@@ -17,8 +17,26 @@ alias gmo='git commit'
 alias gm='git commit -m'
 alias gd='git diff'
 alias gdc='git diff --cached'
-alias diff-word='git diff --word-diff=color'
-alias dw='git diff --word-diff=color'
+# Word diff. Falls back to comparing two files directly when the git diff is empty.
+dw() {
+  local out old='old' new='new' a b
+  out=$(git diff --word-diff=color "$@" 2>/dev/null)
+  if (( $# >= 2 )); then
+    a=${@:$(($# - 1)):1} b=${@:$#:1}
+    if [[ -f $a && -f $b ]]; then
+      if [[ -z $out ]] || ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        out=$(git diff --no-index --word-diff=color "$@")
+        old=$a new=$b
+      fi
+    fi
+  fi
+  if [[ -z $out ]]; then echo 'no differences'; return; fi
+  {
+    printf '\033[31mRed: %s\033[0m   \033[32mGreen: %s\033[0m\n\n' "$old" "$new"
+    printf '%s\n' "$out"
+  } | less -FRX
+}
+alias diff-word=dw
 alias gc='git checkout '
 alias gcm='git checkout main'
 alias gcd="git checkout devel"
