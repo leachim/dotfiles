@@ -128,8 +128,9 @@ Never waste GPU nodes on work that does not use the GPUs. Request GPU nodes only
 that run on the GPUs. CPU-only work (downloads, data processing, feature computation, CPU
 test suites, table lookups) goes on the login node at low parallelism, or on a CPU or
 transfer partition where one exists. On clusters where every compute partition is GPU
-(Clariden: all GH200; its `xfer` partition is x86 CPU-only), CPU work too heavy for the login
-node is a question for the user, not a SLURM job on a GPU node.
+(Clariden: all GH200; its `xfer` partition is x86 CPU-only), do not submit CPU work too heavy
+for the login node to a GPU node: tell the user instead, as they can run CPU jobs elsewhere
+themselves.
 
 Use every GPU you allocate. GPU hours are the expensive resource, so an allocation that
 leaves GPUs idle is waste even when the job itself succeeds.
