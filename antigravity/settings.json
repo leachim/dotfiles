@@ -3,7 +3,20 @@
     "allow": [
       "command(push-info)",
       "command(push-notify)",
-      "command(push-alert)"
+      "command(push-alert)",
+      "command(git)",
+      "command(squeue)",
+      "command(sacct)",
+      "command(sinfo)",
+      "command(sbatch)",
+      "command(srun)"
+    ],
+    "ask": [
+      "command(git push --force)",
+      "command(git push --force-with-lease)",
+      "command(git push -f)",
+      "command(scancel)",
+      "command(scontrol)"
     ],
     "deny": [
       "command(sudo)",

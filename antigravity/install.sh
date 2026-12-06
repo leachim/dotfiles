@@ -192,11 +192,13 @@ link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
 # The ~/.secrets rules are generated here, because they need the absolute path
 # (a "~" target is ignored by the terminal sandbox). The directory is denied
 # for read_file, which is recursive and covers the read tool and sandboxed
-# commands. ~/.notifications, where the Pushover credentials are, is allowed
-# for read_file the same way: the terminal sandbox hides everything outside
-# the workspace that has no grant. The sandbox has no network, so the tracked
-# settings also allow the commands push-info, push-notify and push-alert,
-# which then run outside it without a prompt.
+# commands. ~/.notifications (Pushover credentials) is allowed for read_file,
+# and uv/venv directories are allowed for write_file so managed Python
+# interpreters and virtualenvs work inside the sandbox. The sandbox has no
+# network, so the tracked settings also allow git, sbatch, srun, the SLURM
+# queries and push-* commands, which then run outside it without a prompt, as
+# in claude/settings.json; force-pushes, scancel and scontrol are on ask. The
+# uv cache grant follows UV_CACHE_DIR (hosts/hostnames/eu.sh moves it).
 #
 # A command that leaves the sandbox is not checked against read_file rules,
 # so regex rules deny any command naming a .secrets path. agy matches a regex
@@ -226,6 +228,11 @@ for key, value in tracked.items():
         for kind, rules in value.items():
             have = perms.setdefault(kind, [])
             have.extend(r for r in rules if r not in have)
+            # A rule tracked under one kind leaves the other kinds, so moving
+            # it (allow -> ask) takes effect in a file merged earlier.
+            for other in perms:
+                if other != kind:
+                    perms[other] = [r for r in perms[other] if r not in rules]
     else:
         live[key] = value
 
@@ -237,10 +244,19 @@ for kind in ("allow", "ask", "deny"):
 deny = perms.setdefault("deny", [])
 deny.append("read_file(%s)" % secrets)
 deny.extend("command(regex:%s)" % " ".join([".*"] * i + [r".*\.secrets.*"]) for i in range(12))
-grant = "read_file(%s)" % os.path.expanduser("~/.notifications")
+grants = [
+    "read_file(%s)" % os.path.expanduser("~/.notifications"),
+    "write_file(%s)" % os.path.expanduser("~/.local/share/uv"),
+    "write_file(%s)" % (os.environ.get("UV_CACHE_DIR") or os.path.expanduser("~/.cache/uv")),
+]
+for venv_dir in ("~/.venvs", "~/.venv"):
+    path = os.path.expanduser(venv_dir)
+    if os.path.lexists(path):
+        grants.append("write_file(%s)" % path)
 allow = perms.setdefault("allow", [])
-if grant not in allow:
-    allow.append(grant)
+for grant in grants:
+    if grant not in allow:
+        allow.append(grant)
 
 if json.dumps(live, sort_keys=True) != before:
     tmp = live_path + ".tmp"

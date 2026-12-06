@@ -205,7 +205,9 @@ opencode() (
 # (root-owned as /etc/codex/requirements.toml), with the directory it starts in
 # as the workspace; the binary is off PATH (antigravity/install.sh), so this
 # wrapper is the way to start it. The GIT_CONFIG_* values are those codex sets
-# for its own shells in codex/config.toml.
+# for its own shells in codex/config.toml. On Alps, the project's scratch
+# folders (codex_project_dirs) are added via --add-dir so agy's terminal sandbox
+# mounts only this project's Results/Data dirs read-write.
 agy() {
     if [ "$(uname -s)" = Darwin ]; then
         AI_AGENT=agy GIT_CONFIG_GLOBAL=/etc/codex/gitconfig GIT_CONFIG_COUNT=2 \
@@ -214,6 +216,20 @@ agy() {
             command codex sandbox -P agy --include-managed-config -- "$HOME/.local/libexec/agy" "$@"
         return
     fi
+    case "${1:-}" in
+        acp|agent|agents|changelog|conversations|help|install|mcp|mic-serve|models|plugin|plugins|remote-control|update|usage|-h|--help)
+            AI_AGENT=agy command agy "$@"
+            return
+            ;;
+    esac
+    local d
+    while IFS= read -r d; do
+        [ -n "$d" ] || continue
+        set -- --add-dir "$d" "$@"
+        echo "agy: write access to $d" >&2
+    done <<EOF
+$(codex_project_dirs)
+EOF
     AI_AGENT=agy command agy "$@"
 }
 
