@@ -10,6 +10,12 @@ unchanged:
 - `list --json` gains `"supportsAccountSwitching": false`. CodexBar then treats
   a click on an account as "show its usage" instead of "switch to it", so the
   work account's usage is one click away and the live login never moves.
+- `list --json` also reports the account named by SHOWN (alias, number or
+  email) as the active one, whatever the live login is. CodexBar shows the
+  active account's usage by default and in its menu bar icon, so this makes the
+  work account the default view. It is display only: the "active" marker in
+  CodexBar then no longer says which account Claude Code is logged in to; ask
+  `cswap list` for that.
 - An explicit switch to a disabled account is refused, as a backstop.
 
 To switch to a disabled account on purpose, call cswap itself.
@@ -22,6 +28,7 @@ import sys
 
 REAL = os.environ.get("CSWAP_REAL") or os.path.expanduser("~/.local/bin/cswap")
 INDEX = os.path.expanduser("~/.claude-swap-backup/sequence.json")
+SHOWN = "work"
 
 
 def switch_target(argv):
@@ -60,6 +67,23 @@ def disabled_account(target):
     return None
 
 
+def show_as_active(payload):
+    """Mark the SHOWN account as the active one in a list payload, if it is there."""
+    rows = [r for r in payload["accounts"] if isinstance(r, dict)]
+    wanted = SHOWN.lower()
+    shown = [
+        r
+        for r in rows
+        if wanted
+        in (str(r.get("number")), str(r.get("email") or "").lower(), str(r.get("alias") or "").lower())
+    ]
+    if len(shown) != 1:
+        return
+    for r in rows:
+        r["active"] = r is shown[0]
+    payload["activeAccountNumber"] = shown[0].get("number")
+
+
 def list_without_switching(argv):
     """Run the real list and mark its JSON as not supporting account switching."""
     try:
@@ -74,6 +98,7 @@ def list_without_switching(argv):
         payload = None
     if isinstance(payload, dict) and "accounts" in payload:
         payload["supportsAccountSwitching"] = False
+        show_as_active(payload)
         out = json.dumps(payload) + "\n"
     sys.stdout.write(out)
     return done.returncode
