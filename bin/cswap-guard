@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""cswap for callers that must not activate a disabled account.
+
+claude-swap's disabled flag only keeps an account out of rotation and
+auto-switch: an explicit `cswap switch <account>` still activates it. CodexBar's
+account switcher sends exactly that, so its claude-swap executable path points
+here instead of at cswap. An explicit switch to a disabled account is refused;
+everything else (list, usage, switches to enabled accounts) goes to the real
+cswap unchanged.
+
+To switch to a disabled account on purpose, call cswap itself.
+CSWAP_REAL overrides the path of the real executable.
+"""
+import json
+import os
+import sys
+
+REAL = os.environ.get("CSWAP_REAL") or os.path.expanduser("~/.local/bin/cswap")
+INDEX = os.path.expanduser("~/.claude-swap-backup/sequence.json")
+
+
+def switch_target(argv):
+    """The account an explicit switch names, or None."""
+    if len(argv) > 1 and argv[0] == "switch" and not argv[1].startswith("-"):
+        return argv[1]
+    for i, arg in enumerate(argv):
+        if arg == "--switch-to" and i + 1 < len(argv):
+            return argv[i + 1]
+        if arg.startswith("--switch-to="):
+            return arg.split("=", 1)[1]
+    return None
+
+
+def disabled_account(target):
+    """(number, email) when target names a disabled account, else None."""
+    try:
+        with open(INDEX) as f:
+            accounts = json.load(f).get("accounts", {})
+    except (OSError, ValueError, AttributeError):
+        return None  # cswap reports its own state problems
+    wanted = target.strip().lower()
+    for number, account in accounts.items():
+        if not isinstance(account, dict):
+            continue
+        names = {
+            str(number),
+            str(account.get("email") or "").lower(),
+            str(account.get("alias") or "").lower(),
+        }
+        names.discard("")
+        if wanted in names:
+            if account.get("disabled"):
+                return number, account.get("email") or ""
+            return None
+    return None
+
+
+def main():
+    argv = sys.argv[1:]
+    target = switch_target(argv)
+    hit = disabled_account(target) if target is not None else None
+    if hit is not None:
+        number, email = hit
+        message = (
+            f"Account {number} ({email}) is disabled in claude-swap; "
+            "cswap-guard refuses to switch to it. Run cswap directly to switch on purpose."
+        )
+        if "--json" in argv:
+            print(
+                json.dumps(
+                    {
+                        "schemaVersion": 1,
+                        "error": {"type": "ClaudeSwitchError", "message": message},
+                    }
+                )
+            )
+        print(f"Error: {message}", file=sys.stderr)
+        return 1
+    try:
+        os.execv(REAL, [REAL, *argv])
+    except OSError as e:
+        print(f"cswap-guard: cannot run {REAL}: {e}", file=sys.stderr)
+        return 127
+
+
+if __name__ == "__main__":
+    sys.exit(main())
