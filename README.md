@@ -77,7 +77,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── hosts/             Role-specific config (mac.sh, linux-desktop.sh, hpc.sh)
 ├── macos/             macOS defaults, software updates, iTerm2 profile
 ├── automations/       launchd agents, one folder each with its own install.sh (macOS)
-│   ├── mail-trash-read/        Marks empty messages in Mail's trash as read (hourly at :56)
+│   ├── mail-trash-read/        Marks trash messages without sender and subject as read (hourly at :56)
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
 ├── bun/               Bun runtime, codex
 ├── pixi/              pixi installer

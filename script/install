@@ -56,7 +56,7 @@ run_optional "Codex CLI config" ./codex/install.sh
 run_optional "Ghostty config" ./ghostty/install.sh
 if [ "$(uname -s)" = Darwin ]; then
   run_optional "Hammerspoon config" ./hammerspoon/install.sh
-  run_optional "Mail trash cleanup (hourly: marks empty messages in Mail's trash as read)" ./automations/mail-trash-read/install.sh
+  run_optional "Mail trash cleanup (hourly: marks trash messages without sender and subject as read)" ./automations/mail-trash-read/install.sh
   run_optional "Notes ↔ Reminders sync (hourly: syncs task lines in Apple Notes with the Reminders list Todo)" ./automations/notes-reminders-sync/install.sh
 fi
 # No sandbox, so not offered on macOS (its installer refuses there too)
