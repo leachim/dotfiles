@@ -1,5 +1,7 @@
 -- Mark as read every unread message in Mail's trash (all accounts) that has
--- no sender and no subject. Does nothing when Mail is not running.
+-- no sender and whose source is a bare calendar object (BEGIN:VCALENDAR), as
+-- Exchange stores calendar items in Deleted Items. Does nothing when Mail is
+-- not running.
 
 on isBlank(v)
 	if v is missing value then return true
@@ -16,7 +18,7 @@ tell application "Mail"
 	repeat with m in (get every message of trash mailbox whose read status is false)
 		-- A message whose fields cannot be read is left alone.
 		try
-			if my isBlank(sender of m) and my isBlank(subject of m) then
+			if my isBlank(sender of m) and (source of m) starts with "BEGIN:VCALENDAR" then
 				set read status of m to true
 				set marked to marked + 1
 			end if
@@ -24,4 +26,4 @@ tell application "Mail"
 	end repeat
 end tell
 
-if marked > 0 then return ((current date) as text) & ": marked " & marked & " trash message(s) without sender and subject as read"
+if marked > 0 then return ((current date) as text) & ": marked " & marked & " calendar item(s) in trash as read"
