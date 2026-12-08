@@ -12,7 +12,7 @@
 #   bin/push                    reads ~/.notifications/pushover directly
 #   bin/slac                    reads ~/.secrets/slack directly
 
-# The exceptions are the two Pushover group keys below: they are credentials, but
+# The exceptions are the Pushover group keys and the Telegram bot token below: they are credentials, but
 # they live here because the tools that must send notifications cannot read ~/.secrets.
 
 # --- Pushover ---
