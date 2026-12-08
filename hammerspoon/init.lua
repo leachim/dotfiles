@@ -45,11 +45,10 @@ local targets = {
   ["3"] = {app = "Safari"},
   ["4"] = {app = "Overleaf"},
   ["5"] = {app = "Zotero"},
-  ["6"] = {tab = "darwin"},
-  ["7"] = {app = "Skim"},
-  ["8"] = {app = "Google Chrome"},
-  ["9"] = {app = "Mail"},
-  ["0"] = {app = "Notes"},
+  ["6"] = {app = "Skim"},
+  ["7"] = {app = "Google Chrome"},
+  ["8"] = {app = "Mail"},
+  ["9"] = {app = "Notes"},
 }
 
 -- Ghostty's AppleScript interface lists tabs in every window, including fullscreen
