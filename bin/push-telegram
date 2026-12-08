@@ -7,9 +7,9 @@
 #   -q, --quiet   post without a notification sound
 #   -u, --url     URL appended as the last line
 #
-# The bot token TELEGRAM_CHANNELBOT_ID is picked out of ~/.localrc (not sourced:
-# non-interactive shells and SLURM jobs do not read it); the environment is the
-# fallback. The token is a credential: never printed. push-watch is the usual
+# The bot token TELEGRAM_CHANNELBOT_ID is read from ~/.notifications/telegram at
+# call time (override the path with TELEGRAM_CREDENTIALS); a pre-set environment
+# variable wins. The token is a credential: never printed. push-watch is the usual
 # caller; this script knows nothing about which chat means what.
 
 [[ "$1" == "-h" || "$1" == "--help" ]] && {
@@ -17,11 +17,12 @@
     exit 0
 }
 
-if [ -r "$HOME/.localrc" ]; then
-    eval "$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\(TELEGRAM_CHANNELBOT_ID=.*\)$/\2/p' "$HOME/.localrc" | tail -1)"
+TELEGRAM_CREDENTIALS="${TELEGRAM_CREDENTIALS:-$HOME/.notifications/telegram}"
+if [ -z "${TELEGRAM_CHANNELBOT_ID:-}" ] && [ -r "$TELEGRAM_CREDENTIALS" ]; then
+    . "$TELEGRAM_CREDENTIALS"
 fi
 if [ -z "${TELEGRAM_CHANNELBOT_ID:-}" ]; then
-    echo "push-telegram: TELEGRAM_CHANNELBOT_ID is unset (set it in ~/.localrc)" >&2
+    echo "push-telegram: no bot token (looked for TELEGRAM_CHANNELBOT_ID in $TELEGRAM_CREDENTIALS)" >&2
     exit 1
 fi
 

@@ -10,9 +10,10 @@
 #   claude-op / opencode /      each names the services its tool needs, in a
 #   agy-api                       subshell
 #   bin/push                    reads ~/.notifications/pushover directly
+#   bin/push-telegram           reads ~/.notifications/telegram directly
 #   bin/slac                    reads ~/.secrets/slack directly
 
-# The exceptions are the Pushover group keys and the Telegram bot token below: they are credentials, but
+# The exception is the Pushover group keys below: they are credentials, but
 # they live here because the tools that must send notifications cannot read ~/.secrets.
 
 # --- Pushover ---
@@ -26,9 +27,9 @@
 # export PUSHOVER_ALERTS=""
 
 # --- Telegram ---
-# Bot token (from @BotFather) for bin/push-telegram; a credential like the keys
-# above. The bot must be an admin of the channel with "Post Messages".
-# export TELEGRAM_CHANNELBOT_ID=""
+# The bot token (from @BotFather) lives in ~/.notifications/telegram as
+# TELEGRAM_CHANNELBOT_ID, not here. The bot must be an admin of the channel
+# with "Post Messages".
 # bin/push-watch posts here (channel ids start with -100); not secret.
 # export TELEGRAM_CLUSTER_CHANNEL_ID=""
 

@@ -310,7 +310,8 @@ the box, so `opencode.jsonc` allows it back explicitly.
 
 `~/.notifications` is the one credential folder the agents may read: it holds
 `pushover` (`PUSHOVER_API_TOKEN`, `PUSHOVER_USER_KEY`), which `bin/push` and
-`push-route` read directly, so pings work from inside every sandbox.
+`push-route` read directly, and `telegram` (`TELEGRAM_CHANNELBOT_ID`), which
+`bin/push-telegram` reads, so pings work from inside every sandbox.
 
 ## Platform Support
 
