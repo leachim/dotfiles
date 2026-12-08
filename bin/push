@@ -1,8 +1,12 @@
 #!/bin/bash
-# Send push notifications via Pushover API
+# Send push notifications via Pushover, mirrored to a Telegram channel.
 #
-# Credentials are read from ~/.notifications/pushover at call time; nothing exports
-# them. Override the location with PUSHOVER_CREDENTIALS. Pre-set env vars win.
+# Pushover credentials are read from ~/.notifications/pushover at call time; nothing
+# exports them. Override the location with PUSHOVER_CREDENTIALS. Pre-set env vars win.
+#
+# Telegram: the bot token TELEGRAM_WATCHCHANNELBOT_ID and the channel TELEGRAM_CHAT_ID
+# are picked out of ~/.localrc (not sourced), the environment is the fallback. Either
+# missing, the message goes to Pushover only. Priority 0 and below post silently.
 
 PUSHOVER_CREDENTIALS="${PUSHOVER_CREDENTIALS:-$HOME/.notifications/pushover}"
 
@@ -16,8 +20,17 @@ if [ -z "$PUSHOVER_API_TOKEN" ] || [ -z "$PUSHOVER_USER_KEY" ]; then
     fi
 fi
 
-if [ -z "$PUSHOVER_API_TOKEN" ] || [ -z "$PUSHOVER_USER_KEY" ]; then
-    echo "Error: no Pushover credentials (looked in $PUSHOVER_CREDENTIALS)" >&2
+if [ -r "$HOME/.localrc" ]; then
+    for _var in TELEGRAM_WATCHCHANNELBOT_ID TELEGRAM_CHAT_ID; do
+        eval "$(sed -n "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\($_var=.*\)\$/\2/p" "$HOME/.localrc" | tail -1)"
+    done
+fi
+
+HAVE_PUSHOVER=; [ -n "$PUSHOVER_API_TOKEN" ] && [ -n "$PUSHOVER_USER_KEY" ] && HAVE_PUSHOVER=1
+HAVE_TELEGRAM=; [ -n "$TELEGRAM_WATCHCHANNELBOT_ID" ] && [ -n "$TELEGRAM_CHAT_ID" ] && HAVE_TELEGRAM=1
+
+if [ -z "$HAVE_PUSHOVER" ] && [ -z "$HAVE_TELEGRAM" ]; then
+    echo "Error: no Pushover credentials (looked in $PUSHOVER_CREDENTIALS) and no Telegram bot in ~/.localrc" >&2
     exit 1
 fi
 
@@ -59,27 +72,47 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-CURL_ARGS=(
-    --form-string "token=$PUSHOVER_API_TOKEN"
-    --form-string "user=$PUSHOVER_USER_KEY"
-    --form-string "message=$MESSAGE"
-    --form-string "title=$TITLE"
-    --form-string "priority=$PRIORITY"
-)
+STATUS=0
 
-[[ -n "$DEVICE" ]] && CURL_ARGS+=(--form-string "device=$DEVICE")
-[[ -n "$SOUND" ]]  && CURL_ARGS+=(--form-string "sound=$SOUND")
-[[ -n "$URL" ]]    && CURL_ARGS+=(--form-string "url=$URL")
+if [ -n "$HAVE_PUSHOVER" ]; then
+    CURL_ARGS=(
+        --form-string "token=$PUSHOVER_API_TOKEN"
+        --form-string "user=$PUSHOVER_USER_KEY"
+        --form-string "message=$MESSAGE"
+        --form-string "title=$TITLE"
+        --form-string "priority=$PRIORITY"
+    )
 
-if [[ "$PRIORITY" -eq 2 ]]; then
-    CURL_ARGS+=(--form-string "retry=60" --form-string "expire=1200")
+    [[ -n "$DEVICE" ]] && CURL_ARGS+=(--form-string "device=$DEVICE")
+    [[ -n "$SOUND" ]]  && CURL_ARGS+=(--form-string "sound=$SOUND")
+    [[ -n "$URL" ]]    && CURL_ARGS+=(--form-string "url=$URL")
+
+    if [[ "$PRIORITY" -eq 2 ]]; then
+        CURL_ARGS+=(--form-string "retry=60" --form-string "expire=1200")
+    fi
+
+    RESPONSE=$(curl -s -m 20 "${CURL_ARGS[@]}" https://api.pushover.net/1/messages.json)
+    if echo "$RESPONSE" | grep -q '"status":1'; then
+        echo "sent"
+    else
+        echo "failed: $RESPONSE" >&2
+        STATUS=1
+    fi
 fi
 
-RESPONSE=$(curl -s "${CURL_ARGS[@]}" https://api.pushover.net/1/messages.json)
+if [ -n "$HAVE_TELEGRAM" ]; then
+    TEXT="$TITLE"$'\n'"$MESSAGE"
+    [[ -n "$URL" ]] && TEXT+=$'\n'"$URL"
+    TG_ARGS=(--form-string "chat_id=$TELEGRAM_CHAT_ID" --form-string "text=$TEXT")
+    [[ "$PRIORITY" -le 0 ]] && TG_ARGS+=(--form-string "disable_notification=true")
 
-if echo "$RESPONSE" | grep -q '"status":1'; then
-    echo "sent"
-else
-    echo "failed: $RESPONSE" >&2
-    exit 1
+    RESPONSE=$(curl -s -m 20 "${TG_ARGS[@]}" "https://api.telegram.org/bot$TELEGRAM_WATCHCHANNELBOT_ID/sendMessage")
+    if echo "$RESPONSE" | grep -q '"ok":true'; then
+        echo "sent (telegram)"
+    else
+        echo "telegram failed: $RESPONSE" >&2
+        STATUS=1
+    fi
 fi
+
+exit $STATUS
