@@ -4,6 +4,8 @@
       "command(push-info)",
       "command(push-notify)",
       "command(push-alert)",
+      "command(push-watch)",
+      "command(push-telegram)",
       "command(git)",
       "command(squeue)",
       "command(sacct)",

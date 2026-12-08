@@ -1,0 +1,61 @@
+#!/bin/bash
+# Post a message to a Telegram chat through the Bot API.
+#
+#   push-telegram -c CHAT "message" ["title"] [-q] [-u URL]
+#
+#   -c, --chat    chat id (channels: -100...) or @channelname; required
+#   -q, --quiet   post without a notification sound
+#   -u, --url     URL appended as the last line
+#
+# The bot token TELEGRAM_CHANNELBOT_ID is picked out of ~/.localrc (not sourced:
+# non-interactive shells and SLURM jobs do not read it); the environment is the
+# fallback. The token is a credential: never printed. push-watch is the usual
+# caller; this script knows nothing about which chat means what.
+
+[[ "$1" == "-h" || "$1" == "--help" ]] && {
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+}
+
+if [ -r "$HOME/.localrc" ]; then
+    eval "$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\(TELEGRAM_CHANNELBOT_ID=.*\)$/\2/p' "$HOME/.localrc" | tail -1)"
+fi
+if [ -z "${TELEGRAM_CHANNELBOT_ID:-}" ]; then
+    echo "push-telegram: TELEGRAM_CHANNELBOT_ID is unset (set it in ~/.localrc)" >&2
+    exit 1
+fi
+
+CHAT="" QUIET="" URL="" POS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -c|--chat)  CHAT="$2"; shift 2 ;;
+        -q|--quiet) QUIET=1; shift ;;
+        -u|--url)   URL="$2"; shift 2 ;;
+        -*) echo "push-telegram: unknown option $1 (try --help)" >&2; exit 1 ;;
+        *)  POS+=("$1"); shift ;;
+    esac
+done
+
+if [ -z "$CHAT" ]; then
+    echo "push-telegram: no chat (-c)" >&2
+    exit 1
+fi
+if [ ${#POS[@]} -eq 0 ]; then
+    echo "push-telegram: no message (try --help)" >&2
+    exit 1
+fi
+
+TEXT="${POS[0]}"
+[ -n "${POS[1]:-}" ] && TEXT="${POS[1]}"$'\n'"$TEXT"
+[ -n "$URL" ] && TEXT+=$'\n'"$URL"
+
+ARGS=(--form-string "chat_id=$CHAT" --form-string "text=$TEXT")
+[ -n "$QUIET" ] && ARGS+=(--form-string "disable_notification=true")
+
+RESPONSE=$(curl -s -m 20 "${ARGS[@]}" "https://api.telegram.org/bot$TELEGRAM_CHANNELBOT_ID/sendMessage")
+if echo "$RESPONSE" | grep -q '"ok":true'; then
+    echo "sent"
+else
+    echo "push-telegram failed: ${RESPONSE:-no answer from api.telegram.org}" >&2
+    exit 1
+fi

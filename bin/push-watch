@@ -1,0 +1,47 @@
+#!/bin/bash
+# Message to the Telegram channel the watch shows (TELEGRAM_CLUSTER_CHANNEL_ID).
+# Separate from the Pushover commands (push-info, push-notify, push-alert).
+#
+#   push-watch "eval finished: 0.412 Spearman"
+#   push-watch "run finished" "custom title"      title defaults to the session name
+#   push-watch "nightly sync done" -q             no notification sound
+#
+# Options after the message go to push-telegram (-q, -u URL). The channel id is
+# picked out of ~/.localrc (not sourced); the environment is the fallback.
+#
+# Layout as push-notify: title = agent session name (or the host outside one),
+# then "folder · host", then the message.
+
+[[ "$1" == "-h" || "$1" == "--help" ]] && {
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 0
+}
+
+if [ -r "$HOME/.localrc" ]; then
+    eval "$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}\(TELEGRAM_CLUSTER_CHANNEL_ID=.*\)$/\2/p' "$HOME/.localrc" | tail -1)"
+fi
+if [ -z "${TELEGRAM_CLUSTER_CHANNEL_ID:-}" ]; then
+    echo "push-watch: TELEGRAM_CLUSTER_CHANNEL_ID is unset (set it in ~/.localrc)" >&2
+    exit 1
+fi
+
+if [ $# -eq 0 ]; then
+    echo "push-watch: no message (try --help)" >&2
+    exit 1
+fi
+MESSAGE="$1"; shift
+
+SELF_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+[ -x "$SELF_DIR/push-telegram" ] || SELF_DIR="$HOME/.dotfiles/bin"
+
+HOST=$(hostname -s 2>/dev/null || hostname)
+FOLDER=${PWD/#$HOME/\~}
+if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
+    TITLE="$1"; shift
+else
+    TITLE=$("$SELF_DIR/agent-session-name")
+fi
+TITLE=${TITLE:-$HOST}
+MESSAGE="$FOLDER · $HOST"$'\n'"$MESSAGE"
+
+exec "$SELF_DIR/push-telegram" -c "$TELEGRAM_CLUSTER_CHANNEL_ID" "$MESSAGE" "$TITLE" "$@"

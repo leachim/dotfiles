@@ -25,6 +25,13 @@
 # bin/push-alert: emergencies, priority 2 (repeats until acknowledged).
 # export PUSHOVER_ALERTS=""
 
+# --- Telegram ---
+# Bot token (from @BotFather) for bin/push-telegram; a credential like the keys
+# above. The bot must be an admin of the channel with "Post Messages".
+# export TELEGRAM_CHANNELBOT_ID=""
+# bin/push-watch posts here (channel ids start with -100); not secret.
+# export TELEGRAM_CLUSTER_CHANNEL_ID=""
+
 # --- GitHub ---
 # org/repo for default gh operations. The token is stored by `gh auth login`;
 # an exported GH_TOKEN overrides that, so leave it unset.
