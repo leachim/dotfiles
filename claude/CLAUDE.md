@@ -169,7 +169,7 @@ Preemption and resumability:
 
 Credentials live in `~/.secrets/<service>` and are exported by nothing. Load them with
 `secrets <service>` (or `secrets` for all) — see `aliases/aliases.symlink`. `~/.localrc`
-is for non-secret per-machine config only. Reads of `~/.secrets` are denied for Claude
+is for non-secret per-machine config only, except the Telegram bot token that `push-watch` reads. Reads of `~/.secrets` are denied for Claude
 Code, codex, opencode and agy; that is deliberate, not a misconfiguration. The Pushover
 credentials that `push-info`, `push-notify` and `push-alert` read are in `~/.notifications`, which every agent may read. All four may read
 `.env` files — job environment variables live there — but their values are credentials:
@@ -199,6 +199,11 @@ Never send either for end-of-turn pings (the `claude-notify` Stop hook handles t
 updates, tool failures you can recover from, or anything I will read in the terminal anyway.
 Write one line per event that stands on its own on a lock screen, with the number:
 `push-notify "<outcome, with the number>"`, not "job done".
+
+**Watch** (`push-watch "<message>"`): a separate channel, not Pushover. It posts to a Telegram
+channel that my watch shows. When I say "notify my watch", "tell my watch" or "push to the watch",
+use `push-watch` instead of the Pushover commands; otherwise use it only when I ask for it. The
+same one-line rule applies; add `-q` to post without sound.
 
 # Workflow
 
