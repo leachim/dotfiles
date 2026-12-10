@@ -1,8 +1,8 @@
 # Ghostty config, linked to ~/.config/ghostty/config.ghostty by ghostty/install.sh.
 # Reload with cmd+shift+, ; all options: `ghostty +show-config --default --docs`.
 
-# Both Option keys send Alt, for the tmux M-* and C-M-* bindings
-macos-option-as-alt = true
+# Left Option sends Alt for the tmux M-* and C-M-* bindings; right Option types layout characters such as @
+macos-option-as-alt = left
 
 # tmux is always the running process, so a confirmation would appear on every close.
 confirm-close-surface = false
