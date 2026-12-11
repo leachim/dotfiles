@@ -151,11 +151,20 @@ no_sandbox_on_mac () {
 # two scratch roots, and none with a dot in the path (codex's -c key syntax
 # splits on dots). Alps only (Clariden, Daint: CLUSTER_NAME is set by CSCS);
 # prints nothing elsewhere.
+# Inside a git repo, ritom's Results/<name> and Data/<name> are created first
+# if missing: a grant only covers folders that exist at launch, so a project
+# whose scratch folders appear mid-session would otherwise ask for approval
+# on every write there.
 codex_project_dirs () {
     case "${CLUSTER_NAME:-}" in clariden|daint) ;; *) return 0 ;; esac
     local root name l d r="/ritom/scratch/cscs/$USER" i="/iopsstor/scratch/cscs/$USER"
     root=$(git rev-parse --show-toplevel 2> /dev/null || pwd)
     name=$(basename "$root" | tr '[:upper:]' '[:lower:]')
+    case "$name" in
+        *.*|'') ;;
+        *) git -C "$root" rev-parse --git-dir > /dev/null 2>&1 &&
+               mkdir -p "$r/Results/$name" "$r/Data/$name" 2> /dev/null ;;
+    esac
     {
         for l in results splits logs data runs wandb artifacts outputs; do
             [ -L "$root/$l" ] && readlink -f "$root/$l"
