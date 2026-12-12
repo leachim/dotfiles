@@ -1,0 +1,27 @@
+diff --git a/scripts/restore.sh b/scripts/restore.sh
+index 1a5e3f9..a250fa8 100755
+--- a/scripts/restore.sh
++++ b/scripts/restore.sh
+@@ -176,6 +176,7 @@ new_pane() {
+ restore_pane() {
+ 	local pane="$1"
+ 	while IFS=$d read line_type session_name window_number window_active window_flags pane_index pane_title dir pane_active pane_command pane_full_command; do
++		pane_title="${pane_title#:}" # saved with a ":" prefix (see pane_format)
+ 		dir="$(remove_first_char "$dir")"
+ 		pane_full_command="$(remove_first_char "$pane_full_command")"
+ 		if [ "$session_name" == "0" ]; then
+diff --git a/scripts/save.sh b/scripts/save.sh
+index 01edcde..404ad67 100755
+--- a/scripts/save.sh
++++ b/scripts/save.sh
+@@ -39,7 +39,9 @@ pane_format() {
+ 	format+="${delimiter}"
+ 	format+="#{pane_index}"
+ 	format+="${delimiter}"
+-	format+="#{pane_title}"
++	# ":" prefix keeps the field non-empty: `IFS=$'\t' read` collapses an empty
++	# field and shifts every later one, losing the pane's directory on restore.
++	format+=":#{pane_title}"
+ 	format+="${delimiter}"
+ 	format+=":#{pane_current_path}"
+ 	format+="${delimiter}"
