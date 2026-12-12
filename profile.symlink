@@ -21,15 +21,22 @@ export LESS="-i -M -R -w -z-4"
 export STARSHIP_CONFIG=~/.starship.toml
 export DOTFILES_PROFILE_LOADED=1  # marker only; see the PATH note above
 
-# Persistent socket directory instead of /tmp (survives cleanup on shared nodes),
-# keyed on the cluster. clariden and daint share this NFS $HOME, so without the
-# per-cluster subdir both head nodes would bind the same socket path and stomp on
-# each other. CLUSTER_NAME is set by /etc/profile.d/cscs.sh; derive a fallback from
-# the hostname (strip -lnNNN / -loginNNN) for hosts that don't set it.
+# CLUSTER_NAME is set by /etc/profile.d/cscs.sh; derive a fallback from the
+# hostname (strip -lnNNN / -loginNNN) for hosts that don't set it.
 : "${CLUSTER_NAME:=$(hostname -s 2>/dev/null | sed -E 's/-?[lL][nN]?[0-9]+$//; s/-login[0-9]*$//')}"
 : "${CLUSTER_NAME:=default}"
 export CLUSTER_NAME
-export TMUX_TMPDIR="$HOME/.tmux_server/$CLUSTER_NAME"
+
+# Persistent socket directory instead of /tmp (survives cleanup on shared nodes),
+# keyed on the node, not the cluster: every login node of clariden and daint
+# shares this NFS $HOME, and a tmux client that finds a socket whose server lives
+# on another node gets ECONNREFUSED, unlinks it and starts its own server there,
+# orphaning the other node's server. TMUX_HOST also keys the resurrect save dir
+# (tmux.conf), so each node restores its own layout.
+: "${TMUX_HOST:=$(hostname -s 2>/dev/null)}"
+: "${TMUX_HOST:=default}"
+export TMUX_HOST
+export TMUX_TMPDIR="$HOME/.tmux_server/$TMUX_HOST"
 mkdir -p "$TMUX_TMPDIR"
 
 # One ssh-agent per node on remote hosts and clusters, shared by every
