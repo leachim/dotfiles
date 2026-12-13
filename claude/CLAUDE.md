@@ -138,6 +138,11 @@ leaves GPUs idle is waste even when the job itself succeeds.
 **Clariden and Daint allocate and bill whole nodes.** Every job gets all 4 GH200s of each
 node it lands on and is billed per node-hour, whatever it requests: `--gpus=1` does not
 reduce the bill. A job that uses one GPU pays for four and wastes 75% of the cost.
+- On both Daint and Clariden, always request and make available all CPU cores on each
+  allocated GPU node. With four GPU tasks per GH200 node, explicitly request
+  `--ntasks-per-node=4 --cpus-per-task=72` in both sbatch and srun and bind each task
+  to its own cores (`--cpu-bind=cores` in srun). This covers all 288 cores per node.
+  Tune loader workers and threads separately using measured throughput.
 - Never submit a job that leaves GPUs idle on these clusters. A single-GPU workload must
   be packed four to a node.
 - If there is nothing to pack alongside it, ask the user before submitting; do not submit
