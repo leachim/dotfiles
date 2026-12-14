@@ -262,7 +262,7 @@ Plug 'ekalinin/Dockerfile.vim'
 "by skim
 " Default plugged dir, not ~/.skim: that holds the bash key-bindings file
 " rust/install.sh downloads, and vim-plug cannot clone into it (PlugClean required)
-Plug 'skim-rs/skim', { 'tag': 'v*' }  " releases only; sk binary from cargo or rust/binaries.sh
+Plug 'skim-rs/skim', { 'tag': 'v*' }  " releases only; sk binary from cargo or release/install.sh
 Plug 'mileszs/ack.vim'
 
 " git integration

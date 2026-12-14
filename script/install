@@ -47,9 +47,9 @@ run_optional "Vim plugins"    ./vim/install.sh
 run_optional "Tmux plugins (TPM)" ./tmux/install.sh
 run_optional "Starship prompt" ./starship/install.sh
 run_optional "Rust (rustup)"  ./rust/install.sh
-# Clusters: the same tools prebuilt, without a toolchain in the home quota
+# After rustup: where cargo is installed it keeps the Rust tools
 if [ "$(uname -s)" = Linux ]; then
-  run_optional "Rust CLI tools as release binaries (no cargo)" ./rust/binaries.sh
+  run_optional "CLI tools as release binaries (gh, fzf, nvim, tectonic; Rust tools without cargo)" ./release/install.sh
 fi
 run_optional "uv"             ./uv/install.sh
 run_optional "Bun"            ./bun/install.sh
@@ -68,7 +68,6 @@ if [ "$(uname -s)" != Darwin ]; then
   run_optional "opencode config" ./opencode/install.sh
 fi
 run_optional "Antigravity CLI (agy) and config" ./antigravity/install.sh
-run_optional "GitHub CLI (gh)" ./gh/install.sh
 
 if [ ${#failed[@]} -gt 0 ]; then
   fail "failed: ${failed[*]}"

@@ -23,6 +23,8 @@ Bootstrap will prompt you for:
    - Tmux plugins (TPM)
    - Starship prompt
    - Rust (via rustup)
+   - CLI tools as GitHub release binaries (Linux): gh, fzf, nvim, tectonic, and
+     rg, sk, bat, fd, eza, delta, zoxide on hosts without cargo
    - uv
    - Bun and the global packages in bun/packages.txt
    - chrome-headless-shell (needs Bun)
@@ -34,7 +36,6 @@ Bootstrap will prompt you for:
    - opencode config (Linux only)
    - Antigravity CLI (agy) and its config
    - pixi
-   - GitHub CLI (gh)
 
 ## Updating
 
@@ -70,7 +71,6 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json)
 ├── docker/            Docker aliases (*.zsh, auto-sourced)
 ├── functions/         Autoloaded zsh functions and completions
-├── gh/                GitHub CLI installer (Linux; macOS uses Brewfile)
 ├── ghostty/           Ghostty config (linked to ~/.config/ghostty)
 ├── hammerspoon/       Hammerspoon config (init.lua linked into ~/.hammerspoon)
 ├── git/               Git config, aliases, completion
@@ -82,6 +82,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
 ├── bun/               Bun runtime, codex
 ├── pixi/              pixi installer
+├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, Rust tools)
 ├── ruby/              Ruby/RVM config
 ├── rust/              Rust install via rustup
 ├── script/            Bootstrap, install, update, link
@@ -324,6 +325,7 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | Git config | Yes | Yes |
 | Starship prompt | Homebrew | curl installer |
 | Rust | rustup | rustup |
+| gh, nvim, fzf, tectonic, rg… | Brewfile | GitHub release binaries |
 | pixi | Optional | Optional |
 | Homebrew + Brewfile | Yes | -- |
 | macOS defaults | Yes | -- |

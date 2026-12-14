@@ -63,16 +63,15 @@ update_cargo () {
   fi
 }
 
-# Prebuilt release binaries of the same tools on Linux hosts without cargo
-# (rust/binaries.sh); before the skim key-bindings so they match the new sk.
+# Prebuilt GitHub release binaries on Linux (release/install.sh): gh, fzf, nvim,
+# tectonic, and the Rust tools on hosts without cargo. Before the skim
+# key-bindings so they match the new sk.
 update_release_binaries () {
   if [ "$(uname -s)" != Linux ]; then
     skip "release binaries (macOS uses Homebrew)"
-  elif command -v cargo >/dev/null 2>&1; then
-    skip "release binaries (cargo manages these tools here)"
   else
     info "release binaries"
-    DOTFILES_UPGRADE=1 run_installer "$DOTFILES_ROOT/rust/binaries.sh"
+    DOTFILES_UPGRADE=1 run_installer "$DOTFILES_ROOT/release/install.sh"
     success "release binaries"
   fi
 }
@@ -401,12 +400,6 @@ update_chrome_headless_shell () {
   fi
 }
 
-# GitHub CLI on Linux (macOS handled by brew upgrade)
-update_gh () {
-  export DOTFILES_UPGRADE=1
-  run_installer "$DOTFILES_ROOT/gh/install.sh"
-}
-
 step "symlinks" script/link
 
 # Sourced here, not in a step, so that rustup and cargo find it
@@ -430,7 +423,6 @@ step "pixi" update_pixi
 step "uv" update_uv
 step "bun" update_bun
 step "chrome-headless-shell" update_chrome_headless_shell
-step "gh" update_gh
 
 echo ""
 if [ ${#failed[@]} -gt 0 ]; then
