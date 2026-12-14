@@ -47,7 +47,7 @@ run_optional "Vim plugins"    ./vim/install.sh
 run_optional "Tmux plugins (TPM)" ./tmux/install.sh
 run_optional "Starship prompt" ./starship/install.sh
 run_optional "Rust (rustup)"  ./rust/install.sh
-run_optional "CLI tools as release binaries (gh, fzf, nvim, tectonic, starship, rg, sk, bat, fd, delta, zoxide)" ./release/install.sh
+run_optional "CLI tools as release binaries (gh, fzf, nvim, tectonic, starship, rg, sk, bat, fd, delta, zoxide, jq, eza, btop)" ./release/install.sh
 run_optional "uv"             ./uv/install.sh
 run_optional "pixi"           ./pixi/install.sh
 run_optional "chrome-headless-shell" ./chrome/install.sh

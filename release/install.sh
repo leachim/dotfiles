@@ -12,7 +12,8 @@
 # With DOTFILES_UPGRADE (set by script/update) only tools already installed are
 # updated: in the bin dir, or anywhere on PATH (a copy from cargo or Homebrew is
 # then replaced by the release binary, which comes first on PATH); without it
-# every tool below is installed. Tool names as
+# every tool below is installed. On macOS the tools in brew_on_macos are left
+# out: their projects publish no macOS build, so the Brewfile has them. Tool names as
 # arguments limit a run to those (starship/install.sh runs it with starship).
 # --now installs the latest release without the delay below:
 #   release/install.sh --now fzf
@@ -32,8 +33,8 @@ esac
 # os: how release file names spell this system (matched ignoring case).
 # targets: its Rust target triples, preferred first (a static musl build on Linux).
 case "$(uname -s)" in
-  Linux)  os=linux targets="$arch-unknown-linux-musl $arch-unknown-linux-gnu" ;;
-  Darwin) os='(darwin|macos)' targets="$arch-apple-darwin" ;;
+  Linux)  os=linux targets="$arch-unknown-linux-musl $arch-unknown-linux-gnu" brew_on_macos= ;;
+  Darwin) os='(darwin|macos)' targets="$arch-apple-darwin" brew_on_macos=' eza btop ' ;;
   *) echo "  release binaries: unsupported system $(uname -s)"; exit 1 ;;
 esac
 
@@ -70,6 +71,8 @@ TOOLS='
 gh        cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
 sk        skim-rs/skim                   -       rust
 bat       sharkdp/bat                    -       rust
+eza       eza-community/eza              -       rust
+btop      aristocratos/btop              -       rust
 fd        sharkdp/fd                     attest  rust
 delta     dandavison/delta               -       rust
 zoxide    ajeetdsouza/zoxide             attest  rust
@@ -78,6 +81,7 @@ tectonic  tectonic-typesetting/tectonic  -       rust
 fzf       junegunn/fzf                   -       ^fzf-[0-9.]+-{os}_{goarch}\.tar\.gz$
 nvim      neovim/neovim                  -       ^nvim-{os}-({arch}|{goarch})\.tar\.gz$
 starship  starship/starship              -       rust
+jq        jqlang/jq                      attest  ^jq-{os}-{goarch}$
 '
 
 # GNU date on Linux, BSD date on macOS: seconds since the epoch of an ISO 8601
@@ -157,6 +161,21 @@ pick_asset () {
     re=${re//\{goarch\}/$goarch}
     echo "$assets" | grep -i -E "$re" | head -1
   fi
+}
+
+# The executable in the downloaded file $2: unpacked from an archive, or the
+# file itself where a project releases bare binaries (jq). Sets the caller's exe.
+unpack () {
+  local name=$1 file=$2 dir
+  dir=$(dirname "$file")
+  case "$file" in
+    *.tar.gz|*.tgz|*.tar.xz|*.zip)
+      tar -xf "$file" -C "$dir" || return 1
+      exe=$(find "$dir" -type f -path "*/bin/$name" | head -1)
+      [ -n "$exe" ] || exe=$(find "$dir" -type f -name "$name" | head -1)
+      [ -n "$exe" ] ;;
+    *) chmod +x "$file" && exe=$file ;;
+  esac
 }
 
 # nvim's release is a tree: bin/nvim plus lib/nvim (parsers) and
@@ -281,10 +300,7 @@ install_tool () {
   # The tag is recorded only after the rename, so a failure retries next run.
   if ! { curl -fsSL -o "$tmp/$asset" "https://github.com/$repo/releases/download/$tag/$asset" &&
          verify_attestation "$name" "$repo" "$attest" "$tmp/$asset" &&
-         tar -xf "$tmp/$asset" -C "$tmp" &&
-         exe=$(find "$tmp" -type f -path "*/bin/$name" | head -1) &&
-         { [ -n "$exe" ] || exe=$(find "$tmp" -type f -name "$name" | head -1); } &&
-         [ -n "$exe" ] &&
+         unpack "$name" "$tmp/$asset" &&
          "$exe" --version >/dev/null 2>&1 &&
          cp "$exe" "$bin_dir/.$name.new" &&
          chmod +x "$bin_dir/.$name.new" &&
@@ -325,6 +341,9 @@ while read -r name repo attest spec; do
   if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qxF "$name"; then
     continue
   fi
+  case "$brew_on_macos" in
+    *" $name "*) [ $# -eq 0 ] || echo "  $name: no macOS release build, the Brewfile installs it"; continue ;;
+  esac
   install_tool "$name" "$repo" "$attest" "$spec" || failed+=("$name")
 done <<< "$TOOLS"
 

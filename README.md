@@ -24,7 +24,7 @@ Bootstrap will prompt you for:
    - Starship prompt
    - Rust (via rustup)
    - CLI tools as GitHub release binaries: gh, fzf, nvim, tectonic, starship, rg, sk,
-     bat, fd, delta, zoxide
+     bat, fd, delta, zoxide, jq, and on Linux eza, btop
    - uv
    - chrome-headless-shell
    - Claude Code config
@@ -336,7 +336,8 @@ upgrades everything here except the rows marked by hand.
 
 | Tool | macOS | Linux | Defined in |
 |------|-------|-------|------------|
-| gh, fzf, nvim, tectonic, starship, rg, sk, bat, fd, delta, zoxide | GitHub release binary | GitHub release binary | `release/install.sh` |
+| gh, fzf, nvim, tectonic, starship, rg, sk, bat, fd, delta, zoxide, jq | GitHub release binary | GitHub release binary | `release/install.sh` |
+| eza, btop | Brewfile (no macOS release build) | GitHub release binary | `homebrew/Brewfile.symlink`, `release/install.sh` |
 | Rust toolchain | rustup | rustup (not on the clusters) | `rust/install.sh` |
 | uv, its Pythons and tools | standalone installer | standalone installer | `uv/install.sh` |
 | pixi | pixi installer | pixi installer | `pixi/install.sh` |
@@ -346,7 +347,7 @@ upgrades everything here except the rows marked by hand.
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
 | tmux | Brewfile, upgraded by hand | by hand | -- |
 | mmseqs, foldseek | -- | by hand: a new version can change results | -- |
-| Other CLI tools and apps (jq, ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
+| Other CLI tools and apps (ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
 
 `script/update` never upgrades tmux, on any host: a new client cannot talk to a
 running server of another version, so an upgrade cuts off every open session.
@@ -358,7 +359,7 @@ architectures (one where any `~/.local/<arch>/bin` exists) and into
 `~/.local/bin` otherwise; uv's installer follows the same rule. With a
 logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
-zoxide; the `attest` column in `release/install.sh`); the others are trusted
+zoxide, jq; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
 for 3 days (`DOTFILES_MIN_AGE_DAYS`, 0 to skip the wait, or
 `release/install.sh --now <tool>` for one run): while the latest is younger,
