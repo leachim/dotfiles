@@ -30,8 +30,25 @@ case "$arch" in
   *) echo "  release binaries: unsupported architecture $arch"; exit 1 ;;
 esac
 
+# A home with any ~/.local/<arch>/bin is shared across architectures: then this
+# architecture gets its own dir too, never ~/.local/bin. Every host puts
+# ~/.local/bin on PATH, on Clariden even ahead of ~/.local/aarch64/bin
+# (bash/bashrc.symlink), so binaries for one architecture there would shadow
+# the other's and fail to run.
 bin_dir="$HOME/.local/bin"
-[ -d "$HOME/.local/$arch/bin" ] && bin_dir="$HOME/.local/$arch/bin"
+for d in "$HOME"/.local/x86_64/bin "$HOME"/.local/aarch64/bin; do
+  [ -d "$d" ] && bin_dir="$HOME/.local/$arch/bin"
+done
+if [ ! -d "$bin_dir" ] && [ -n "$DOTFILES_UPGRADE" ]; then
+  echo "  release binaries: $bin_dir does not exist, nothing to update"
+  exit 0
+fi
+if [ "$bin_dir" != "$HOME/.local/bin" ]; then
+  case ":$PATH:" in
+    *":$bin_dir:"*) ;;
+    *) echo "  release binaries: warning: $bin_dir is not on PATH; add it in this host's hosts/hostnames/ file (as clariden.sh does)" ;;
+  esac
+fi
 # nvim finds its runtime and parsers relative to its binary, under this prefix
 prefix=$(dirname "$bin_dir")
 tag_dir="$bin_dir/.release-tags"
