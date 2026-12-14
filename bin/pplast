@@ -1,16 +1,21 @@
 #!/bin/bash
-# Copy the last line of the previous command's output to the clipboard. Meant for
-# the "claude --resume <id>" line Claude prints on exit:
-#   $ pplast      ->   clipboard: claude --resume <id>
+# Copy from the tmux pane to the clipboard:
+#   pplast    the last line of the previous command's output
+#   ppagent   (a link to this file) the last agent resume command in the pane,
+#             such as "claude --resume <id>", "codex resume <id>" or
+#             "agy --resume <id>", also out of a sentence that contains it
 #
-# Reads the pane via tmux, so it only works inside tmux. Assumes a single-line
-# prompt: the line above the one pplast was typed on is taken as output.
+# Reads the pane via tmux, so it only works inside tmux. pplast assumes a
+# single-line prompt: the line above the one pplast was typed on is taken as
+# output.
 #
 # In an srun shell on a compute node, $TMUX is inherited but its socket only
 # accepts connections on the login node running the server, so the pane is read
 # over ssh to $SLURM_SUBMIT_HOST instead (~2s).
 
-[ -n "$TMUX" ] || { echo "pplast: not inside tmux" >&2; exit 1; }
+name=$(basename "$0")
+
+[ -n "$TMUX" ] || { echo "$name: not inside tmux" >&2; exit 1; }
 
 # -J joins wrapped lines, so a long command survives a narrow pane.
 args=(capture-pane -p -J -t "$TMUX_PANE" -S -200)
@@ -20,14 +25,27 @@ elif [ -n "$SLURM_SUBMIT_HOST" ]; then
   pane=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$SLURM_SUBMIT_HOST" \
     "$(command -v tmux)" -S "${TMUX%%,*}" "${args[@]}")
 else
-  echo "pplast: tmux server not reachable from $(hostname -s)" >&2; exit 1
+  echo "$name: tmux server not reachable from $(hostname -s)" >&2; exit 1
 fi
 
-line=$(printf '%s\n' "$pane" |
-  awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
-       NF { lines[++n] = $0 }
-       END { if (n >= 2) print lines[n-1] }')
-
-[ -n "$line" ] || { echo "pplast: no previous output line found" >&2; exit 1; }
+if [ "$name" = ppagent ]; then
+  # The agent name starts a word; wrappers such as cclaude or claude-work count too
+  line=$(printf '%s\n' "$pane" |
+    awk '{
+           while (match($0, /(^|[^A-Za-z0-9_.-])c?(claude|codex|agy)[A-Za-z0-9_-]* +(--resume|resume|-r|--conversation)[ =]+[A-Za-z0-9_-]+/)) {
+             last = substr($0, RSTART, RLENGTH)
+             sub(/^[^A-Za-z0-9_.-]/, "", last)
+             $0 = substr($0, RSTART + RLENGTH)
+           }
+         }
+         END { if (last != "") print last }')
+  [ -n "$line" ] || { echo "$name: no resume command found in the pane" >&2; exit 1; }
+else
+  line=$(printf '%s\n' "$pane" |
+    awk '{ sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+         NF { lines[++n] = $0 }
+         END { if (n >= 2) print lines[n-1] }')
+  [ -n "$line" ] || { echo "$name: no previous output line found" >&2; exit 1; }
+fi
 
 printf '%s' "$line" | ppcopy && echo "copied: $line" >&2
