@@ -63,6 +63,20 @@ update_cargo () {
   fi
 }
 
+# Prebuilt release binaries of the same tools on Linux hosts without cargo
+# (rust/binaries.sh); before the skim key-bindings so they match the new sk.
+update_release_binaries () {
+  if [ "$(uname -s)" != Linux ]; then
+    skip "release binaries (macOS uses Homebrew)"
+  elif command -v cargo >/dev/null 2>&1; then
+    skip "release binaries (cargo manages these tools here)"
+  else
+    info "release binaries"
+    DOTFILES_UPGRADE=1 run_installer "$DOTFILES_ROOT/rust/binaries.sh"
+    success "release binaries"
+  fi
+}
+
 # skim shell integration: rust/install.sh downloaded the file once, so refetch
 # it from the release matching the sk that cargo just updated. ~/.skim is no
 # longer vim-plug's clone (the plugin lives in ~/.vim/plugged).
@@ -377,6 +391,7 @@ fi
 step "homebrew" update_brew
 step "rustup" update_rustup
 step "cargo binaries" update_cargo
+step "release binaries" update_release_binaries
 step "skim key-bindings" update_skim_bindings
 step "vim plugins" update_vim_plugins
 step "oh-my-zsh" update_omz
