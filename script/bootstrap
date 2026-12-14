@@ -67,10 +67,8 @@ link_dotfiles
 if [ "$(uname -s)" == "Darwin" ]
 then
   info "installing dependencies"
-  # Run in a subshell rather than `source`, and capture the exit status of dot
-  # itself -- piping into `while read` made the status that of the loop, so the
-  # failure branch below could never be reached.
-  if bash bin/dot 2>&1 | while read -r data; do info "$data"; done; [ "${PIPESTATUS[0]}" -eq 0 ]
+  # PIPESTATUS: the installers' exit status, not that of the `while read` loop
+  if { bash macos/set-defaults.sh && bash homebrew/install.sh; } 2>&1 | while read -r data; do info "$data"; done; [ "${PIPESTATUS[0]}" -eq 0 ]
   then
     success "dependencies installed"
     export DOTFILES_BREW_DONE=1
@@ -85,7 +83,7 @@ info 'checking optional tools'
 bash "$DOTFILES_ROOT/script/install" || install_failed=1
 
 if [ -n "$brew_failed" ]; then
-  fail "Homebrew dependencies failed; rerun bin/dot"
+  fail "macOS defaults or Homebrew failed; rerun macos/set-defaults.sh and homebrew/install.sh"
 elif [ -n "$install_failed" ]; then
   fail "some optional tools failed; rerun script/install"
 fi

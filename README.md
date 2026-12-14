@@ -48,11 +48,9 @@ Run `script/update` to update an existing installation. It runs `script/link`, t
 updates each tool it finds installed (the `step` lines at the end of the script list
 them). Anything absent is skipped, so it is safe on every host.
 
-`dot` is narrower and macOS-only: it applies the macOS defaults from
-`macos/set-defaults.sh` and runs `brew update` plus the Brewfile. It does not
-re-run the optional installers -- use `script/install` for those. On macOS
-`script/install` also offers the Brewfile, so a cask added there gets installed;
-`script/update` only upgrades what is already installed.
+`script/update` only upgrades what is already installed. On macOS `script/install`
+also offers the Brewfile (`homebrew/install.sh`), so a formula or cask added there
+gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 
 ## Repository Structure
 
@@ -61,7 +59,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── aliases/           Shell aliases and git aliases (*.symlink)
 ├── autocompletion/    Shell completion scripts
 ├── bash/              Bash config (bash_profile, bashrc)
-├── bin/               Executables added to $PATH (dot, utilities)
+├── bin/               Executables added to $PATH
 ├── chrome/            chrome-headless-shell installer (bin/chrome-headless-shell, bin/chrome-fetch)
 ├── agents/            CLAUDE.md: the instructions every agent (Claude Code, Codex, opencode, agy) links to
 ├── claude/            Claude Code config (settings.json, accounts/ seeds)
@@ -90,7 +88,6 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── uv/                uv installer
 ├── vim/               Vim/Neovim config and plugin installer
 ├── xcode/             Xcode aliases
-├── yarn/              Yarn PATH setup
 └── zsh/               Zsh config, Oh My Zsh, history, keybindings
 ```
 
