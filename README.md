@@ -363,7 +363,8 @@ zoxide, jq; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
 for 3 days (`DOTFILES_MIN_AGE_DAYS`, 0 to skip the wait, or
 `release/install.sh --now <tool>` for one run): while the latest is younger,
-the newest release past the wait is taken instead, which needs a logged-in `gh`.
+the newest of its last 10 releases past the wait is taken instead (found in
+the project's release feed, so no `gh` is needed).
 
 Homebrew waits as long: `script/update` upgrades a formula or cask only once
 its current version has been in its tap for 3 days (the last commit to its file

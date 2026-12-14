@@ -104,18 +104,13 @@ case "$min_age" in
   ''|*[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
 esac
 
-# A logged-in gh (the GitHub API and Sigstore) checks attestations, and finds
-# the newest release past the delay when the latest is younger. Without one,
-# downloads are installed unchecked, and a release in its delay is waited out.
+# A logged-in gh (the GitHub API and Sigstore) checks attestations. Without
+# one, downloads are installed unchecked.
 has_gh=
 if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
   has_gh=1
 else
-  if [ "$min_age" -gt 0 ]; then
-    echo "  release binaries: no logged-in gh, attestations are not checked and a release under $min_age days old is waited out"
-  else
-    echo "  release binaries: no logged-in gh, attestations are not checked"
-  fi
+  echo "  release binaries: no logged-in gh, attestations are not checked"
 fi
 
 # A GitHub build attestation proves the archive was built by a workflow in the
@@ -226,11 +221,26 @@ release_asset () {
   age=$(( ($(date +%s) - when) / 86400 ))
 }
 
-# The newest release published at least min_age days ago (no drafts or
-# prereleases). Lists releases, so it needs the API: a logged-in gh.
+# The newest of the last 10 releases last changed at least min_age days ago,
+# from the release feed (no API rate limit). The feed also lists prereleases
+# (nightly, rc1) and releases of a project's other components
+# (tectonic_io_base@0.6.0), so only tags spelled like the latest one count: the
+# same prefix followed by a version of digits and dots.
 older_release () {
-  gh api "repos/$1/releases?per_page=30" \
-    --jq "[.[] | select(.draft | not) | select(.prerelease | not) | select((.published_at | fromdateiso8601) <= now - $min_age * 86400)][0].tag_name // empty"
+  local repo=$1 latest=$2 feed prefix rest tag when
+  feed=$(curl -fsSL "https://github.com/$repo/releases.atom") || return 1
+  prefix=${latest%%[0-9]*}
+  while read -r tag when; do
+    rest=${tag#"$prefix"}
+    [ "$prefix$rest" = "$tag" ] && [[ $rest =~ ^[0-9]+(\.[0-9]+)*$ ]] || continue
+    when=$(epoch "$when") || continue
+    if [ $(( ($(date +%s) - when) / 86400 )) -ge "$min_age" ]; then
+      echo "$tag"
+      return 0
+    fi
+  done < <(echo "$feed" | awk -F'[<>]' '
+    /<id>tag:github.com,/ { n = split($3, p, "/"); tag = p[n] }
+    /<updated>/ && tag != "" { print tag, $3; tag = "" }')
 }
 
 # Whether version tag $1 sorts after $2
@@ -267,14 +277,9 @@ install_tool () {
   fi
   if [ "$age" -lt "$min_age" ]; then
     # Too new: the newest release past the delay instead, if that is an upgrade
-    if [ -z "$has_gh" ]; then
-      echo "  $name: $latest is $age days old, waiting until it is $min_age"
-      [ -x "$bin_dir/$name" ]
-      return
-    fi
-    tag=$(older_release "$repo") || return 1
+    tag=$(older_release "$repo" "$latest") || return 1
     if [ -z "$tag" ]; then
-      echo "  $name: $latest is $age days old and no release is $min_age days old"
+      echo "  $name: $latest is $age days old and none of the last 10 releases is $min_age days old"
       [ -x "$bin_dir/$name" ]
       return
     fi
