@@ -31,10 +31,10 @@ case "$arch" in
 esac
 
 # A home with any ~/.local/<arch>/bin is shared across architectures: then this
-# architecture gets its own dir too, never ~/.local/bin. Every host puts
-# ~/.local/bin on PATH, on Clariden even ahead of ~/.local/aarch64/bin
-# (bash/bashrc.symlink), so binaries for one architecture there would shadow
-# the other's and fail to run.
+# architecture gets its own dir too, never ~/.local/bin. Every host has
+# ~/.local/bin on PATH (after ~/.local/<arch>/bin, see bash/bashrc.symlink), so a
+# binary there for one architecture is found, and fails, on the other's hosts
+# wherever their own dir lacks that tool.
 bin_dir="$HOME/.local/bin"
 for d in "$HOME"/.local/x86_64/bin "$HOME"/.local/aarch64/bin; do
   [ -d "$d" ] && bin_dir="$HOME/.local/$arch/bin"

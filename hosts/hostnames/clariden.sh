@@ -4,8 +4,8 @@
 # GPU nodes available but only used via containers (enroot/docker/podman)
 # No module loads needed
 
-# aarch64-specific prefix. It shadows ~/.local/bin from hpc.sh, but bashrc puts
-# ~/.local/bin in front again later, so keep only arch-neutral files there.
+# aarch64-specific prefix, ahead of ~/.local/bin (bashrc restores that order
+# after it prepends ~/.local/bin again)
 export PATH="$HOME/.local/aarch64/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/aarch64/lib:${LD_LIBRARY_PATH:-}"
 export CPATH="$HOME/.local/aarch64/include:${CPATH:-}"

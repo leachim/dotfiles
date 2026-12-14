@@ -236,6 +236,9 @@ fi
 
 # Bin directory of standalone installers
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
+# Ahead of it the architecture's own dir, on homes shared across architectures
+# (release/install.sh): ~/.local/bin must not shadow the binaries built for this one
+[ -d "$HOME/.local/$HOSTTYPE/bin" ] && export PATH="$HOME/.local/$HOSTTYPE/bin:$PATH"
 
 # Deduplicate PATH, keeping the first (highest-priority) occurrence of each entry.
 # zsh gets this from `typeset -U path PATH`; bash has no equivalent, and this file
