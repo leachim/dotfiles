@@ -359,7 +359,11 @@ upgrades everything here except the rows marked by hand.
 
 Release binaries go into `~/.local/<arch>/bin` on a home shared across
 architectures (one where any `~/.local/<arch>/bin` exists) and into
-`~/.local/bin` otherwise; uv's installer follows the same rule.
+`~/.local/bin` otherwise; uv's installer follows the same rule. With a
+logged-in `gh`, a release archive is installed only if its GitHub build
+attestation verifies, for the tools whose projects publish them (gh, rg, fd,
+zoxide; the `attest` column in `release/install.sh`); the others are trusted
+over HTTPS alone.
 `~/.local/bin` comes first on PATH on every host. The claude and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
