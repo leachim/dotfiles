@@ -158,5 +158,10 @@ add-zsh-hook precmd __reset_mouse_reporting
 # opencode (installed per-machine by opencode/install.sh)
 [ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
 
+# Bin directory of standalone installers, first on PATH on every host: after
+# the hosts/ files, so it also outranks ~/.local/<arch>/bin (bashrc does the
+# same). typeset -U keeps the first copy, so this moves it to the front.
+[ -d "$HOME/.local/bin" ] && path=("$HOME/.local/bin" $path)
+
 # bun completions
 [ -s "/Users/michaes/.bun/_bun" ] && source "/Users/michaes/.bun/_bun"

@@ -32,9 +32,8 @@ esac
 
 # A home with any ~/.local/<arch>/bin is shared across architectures: then this
 # architecture gets its own dir too, never ~/.local/bin. Every host has
-# ~/.local/bin on PATH (after ~/.local/<arch>/bin, see bash/bashrc.symlink), so a
-# binary there for one architecture is found, and fails, on the other's hosts
-# wherever their own dir lacks that tool.
+# ~/.local/bin first on PATH (bash/bashrc.symlink, zsh/zshrc.symlink), so a
+# binary there for one architecture would shadow the other's own and fail to run.
 bin_dir="$HOME/.local/bin"
 for d in "$HOME"/.local/x86_64/bin "$HOME"/.local/aarch64/bin; do
   [ -d "$d" ] && bin_dir="$HOME/.local/$arch/bin"

@@ -234,11 +234,9 @@ fi
 # opencode (installed per-machine; path added by hosts/*.sh where present)
 [ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
 
-# Bin directory of standalone installers
+# Bin directory of standalone installers, first on PATH on every host: after
+# the hosts/ files, so it also outranks ~/.local/<arch>/bin (zshrc does the same)
 [ -d "$HOME/.local/bin" ] && export PATH="$HOME/.local/bin:$PATH"
-# Ahead of it the architecture's own dir, on homes shared across architectures
-# (release/install.sh): ~/.local/bin must not shadow the binaries built for this one
-[ -d "$HOME/.local/$HOSTTYPE/bin" ] && export PATH="$HOME/.local/$HOSTTYPE/bin:$PATH"
 
 # Deduplicate PATH, keeping the first (highest-priority) occurrence of each entry.
 # zsh gets this from `typeset -U path PATH`; bash has no equivalent, and this file

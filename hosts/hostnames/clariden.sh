@@ -4,8 +4,8 @@
 # GPU nodes available but only used via containers (enroot/docker/podman)
 # No module loads needed
 
-# aarch64-specific prefix, ahead of ~/.local/bin (bashrc restores that order
-# after it prepends ~/.local/bin again)
+# aarch64-specific prefix. bashrc and zshrc put ~/.local/bin ahead of it again,
+# so a tool in both resolves to ~/.local/bin.
 export PATH="$HOME/.local/aarch64/bin:$PATH"
 export LD_LIBRARY_PATH="$HOME/.local/aarch64/lib:${LD_LIBRARY_PATH:-}"
 export CPATH="$HOME/.local/aarch64/include:${CPATH:-}"
