@@ -87,17 +87,17 @@ epoch () {
 }
 
 # A release file is installed only once it has been on GitHub for min_age days
-# (DOTFILES_RELEASE_MIN_AGE_DAYS, default 3; 0 turns the delay off): a
-# compromised release is usually found and pulled within days. It counts from
-# the file's upload, so a file replaced later starts over.
-min_age=${DOTFILES_RELEASE_MIN_AGE_DAYS:-3}
+# (DOTFILES_MIN_AGE_DAYS, default 3, as for Homebrew in script/update; 0 turns
+# the delay off): a compromised release is usually found and pulled within days.
+# It counts from the file's upload, so a file replaced later starts over.
+min_age=${DOTFILES_MIN_AGE_DAYS:-3}
 names=()
 for a in "$@"; do
   if [ "$a" = --now ]; then min_age=0; else names+=("$a"); fi
 done
 set -- ${names[@]+"${names[@]}"}
 case "$min_age" in
-  ''|*[!0-9]*) echo "  release binaries: DOTFILES_RELEASE_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
+  ''|*[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
 esac
 
 # A logged-in gh (the GitHub API and Sigstore) checks attestations, and finds

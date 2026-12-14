@@ -344,9 +344,14 @@ upgrades everything here except the rows marked by hand.
 | opencode | -- | vendor installer, into `~/.opencode` | `opencode/install.sh` |
 | chrome-headless-shell | Chrome for Testing download | Chrome for Testing download | `chrome/install.sh` |
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
-| tmux | Brewfile | by hand: a new client cannot talk to a running server of another version; `script/update` warns when a newer release is out | -- |
+| tmux | Brewfile, upgraded by hand | by hand | -- |
 | mmseqs, foldseek | -- | by hand: a new version can change results | -- |
 | Other CLI tools and apps (jq, ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
+
+`script/update` never upgrades tmux, on any host: a new client cannot talk to a
+running server of another version, so an upgrade cuts off every open session.
+It warns when a newer release is out; upgrade by hand when no tmux server is
+running (`brew upgrade tmux` on macOS).
 
 Release binaries go into `~/.local/<arch>/bin` on a home shared across
 architectures (one where any `~/.local/<arch>/bin` exists) and into
@@ -355,11 +360,17 @@ logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
 zoxide; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
-for 3 days (`DOTFILES_RELEASE_MIN_AGE_DAYS`, 0 to skip the wait, or
-`release/install.sh --now <tool>` for one run): while the
-latest is younger, the newest release past the wait is taken instead, which
-needs a logged-in `gh`. Vendor-updated tools (claude, codex, agy, uv) are not
-delayed.
+for 3 days (`DOTFILES_MIN_AGE_DAYS`, 0 to skip the wait, or
+`release/install.sh --now <tool>` for one run): while the latest is younger,
+the newest release past the wait is taken instead, which needs a logged-in `gh`.
+
+Homebrew waits as long: `script/update` upgrades a formula or cask only once
+its current version has been in its tap for 3 days (the last commit to its file
+in the tap's repository, looked up with a logged-in `gh`; without one nothing is
+upgraded). Older versions are not available from Homebrew, so a held one stays
+on the installed version; formulae that use it wait with it. `brew upgrade
+<name>` by hand skips the wait. Vendor-updated tools (claude, codex, agy, uv)
+are not delayed.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
