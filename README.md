@@ -80,7 +80,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── automations/       launchd agents, one folder each with its own install.sh (macOS)
 │   ├── mail-trash-read/        Marks Exchange calendar items in Mail's trash as read (hourly at :56)
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
-├── bun/               Bun runtime, codex
+├── bun/               Bun runtime and its global packages
 ├── pixi/              pixi installer
 ├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
 ├── ruby/              Ruby/RVM config
@@ -347,9 +347,9 @@ upgrades everything here except the rows marked by hand.
 | sk, bat, fd, eza, delta, zoxide | cargo | cargo, else GitHub release binary | `rust/install.sh`, `release/install.sh` |
 | Rust toolchain | rustup | rustup (not on the clusters) | `rust/install.sh` |
 | uv, its Pythons and tools | standalone installer | standalone installer | `uv/install.sh` |
-| bun; codex, chub | bun installer; bun globals | same (npm under nvm without bun) | `bun/install.sh`, `bun/packages.txt` |
+| bun; chub | bun installer; bun globals | same (npm under nvm without bun) | `bun/install.sh`, `bun/packages.txt` |
 | pixi | pixi installer | pixi installer | `pixi/install.sh` |
-| claude, agy | vendor installer | vendor installer, into `~/.local/bin` | `claude/install.sh`, `antigravity/install.sh` |
+| claude, codex, agy | vendor installer | vendor installer, into `~/.local/bin` | `claude/install.sh`, `codex/install.sh`, `antigravity/install.sh` |
 | opencode | -- | vendor installer, into `~/.opencode` | `opencode/install.sh` |
 | chrome-headless-shell | via bunx | via bunx | `chrome/install.sh` |
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
@@ -368,7 +368,7 @@ for 7 days (`DOTFILES_RELEASE_MIN_AGE_DAYS`, 0 to skip the wait): while the
 latest is younger, the newest release past the wait is taken instead, which
 needs a logged-in `gh`. Vendor-updated tools (claude, codex, agy, uv) are not
 delayed.
-`~/.local/bin` comes first on PATH on every host. The claude and agy installers,
+`~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
 

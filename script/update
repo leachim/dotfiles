@@ -183,6 +183,13 @@ update_claude () {
   fi
 }
 
+# Codex: codex update, whichever way it was installed (codex/update.sh)
+update_codex () {
+  info "codex update"
+  run_installer "$DOTFILES_ROOT/codex/update.sh"
+  success "codex"
+}
+
 # opencode (autoupdate only fires on TUI launch, so upgrade explicitly here).
 # Not on macOS, where it is unsupported.
 update_opencode () {
@@ -294,8 +301,8 @@ update_uv () {
 # Without bun, the bun/packages.txt packages that npm installed globally (e.g.
 # under nvm). Only upgrades those already installed, like the rest of this script.
 #
-# On the NFS home a binary that a running process holds (every open codex
-# session) turns into an undeletable .nfsXXXX file when unlinked: npm then fails
+# On the NFS home a binary that a running process holds (e.g. every open codex
+# session, when codex came from npm) turns into an undeletable .nfsXXXX file when unlinked: npm then fails
 # with EBUSY half-way and leaves the package without its files. Renaming works
 # while files are open, so each package directory is moved aside first and npm
 # installs into an empty place. Directories moved aside earlier, and npm's own
@@ -348,7 +355,7 @@ npm_restore () {
   done
 }
 
-# Bun and its global packages (bun/packages.txt, Codex among them). --latest
+# Bun and its global packages (bun/packages.txt). --latest
 # because the recorded caret ranges would otherwise pin 0.x packages to a minor.
 update_bun () {
   local global_dir="${BUN_INSTALL_GLOBAL_DIR:-$HOME/.bun/install/global}"
@@ -401,6 +408,7 @@ step "vim plugins" update_vim_plugins
 step "oh-my-zsh" update_omz
 step "tmux plugins" update_tpm
 step "claude" update_claude
+step "codex" update_codex
 step "opencode" update_opencode
 step "agy" update_agy
 step "pixi" update_pixi

@@ -1,2 +1,1 @@
-@openai/codex
 @aisuite/chub
