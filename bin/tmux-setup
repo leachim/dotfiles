@@ -4,18 +4,39 @@
 
 SESSION="${1:-$(hostname -s 2>/dev/null || echo main)}"
 
+# Session already running: attach to it instead of adding panes to it
+if tmux has-session -t "=$SESSION" 2>/dev/null; then
+	exec tmux attach-session -d -t "=$SESSION"
+fi
+
+server_was_running=false
+tmux list-sessions >/dev/null 2>&1 && server_was_running=true
+
 # setup session and first window
 tmux new-session -d -s "$SESSION" -n "$SESSION"
-tmux split-window -h
-tmux split-window -v
+
+# On a fresh server with a saved layout, tmux-continuum restores it in the
+# background about a second after start. Leave the session at one pane: the
+# restore replaces that pane and recreates the rest in their saved folders,
+# whereas a pane created here first counts as already restored and stays in $HOME.
+save="$(tmux show-option -gqv @resurrect-dir)/last"
+if ! $server_was_running \
+	&& [ "$(tmux show-option -gqv @continuum-restore)" = on ] \
+	&& [ ! -f "$HOME/tmux_no_auto_restore" ] \
+	&& [ -e "$save" ]; then
+	exec tmux attach-session -d -t "=$SESSION"
+fi
+
+tmux split-window -h -t "=$SESSION:"
+tmux split-window -v -t "=$SESSION:"
 
 # second window
 if ! [ "$SESSION" = "darwin" ]; then
-	tmux new-window -n claude
-	tmux split-window -h
-	tmux split-window -v
+	tmux new-window -t "=$SESSION:" -n claude
+	tmux split-window -h -t "=$SESSION:"
+	tmux split-window -v -t "=$SESSION:"
 else
 	echo "There is only one Darwin."
 fi
 
-tmux attach-session -d
+tmux attach-session -d -t "=$SESSION"
