@@ -143,6 +143,8 @@ reduce the bill. A job that uses one GPU pays for four and wastes 75% of the cos
   `--ntasks-per-node=4 --cpus-per-task=72` in both sbatch and srun and bind each task
   to its own cores (`--cpu-bind=cores` in srun). This covers all 288 cores per node.
   Tune loader workers and threads separately using measured throughput.
+- For advice on scaling, storage layout (e.g. Lustre striping) and hardware utilization
+  on Daint and Clariden, consult docs.cscs.ch before relying on general knowledge.
 - Never submit a job that leaves GPUs idle on these clusters. A single-GPU workload must
   be packed four to a node.
 - If there is nothing to pack alongside it, ask the user before submitting; do not submit
