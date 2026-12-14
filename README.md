@@ -353,7 +353,7 @@ upgrades everything here except the rows marked by hand.
 | opencode | -- | vendor installer, into `~/.opencode` | `opencode/install.sh` |
 | chrome-headless-shell | via bunx | via bunx | `chrome/install.sh` |
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
-| tmux | Brewfile | by hand: a new client cannot talk to a running server of another version | -- |
+| tmux | Brewfile | by hand: a new client cannot talk to a running server of another version; `script/update` warns when a newer release is out | -- |
 | mmseqs, foldseek | -- | by hand: a new version can change results | -- |
 | Other CLI tools and apps (jq, ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
 

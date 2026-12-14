@@ -408,6 +408,27 @@ step "uv" update_uv
 step "bun" update_bun
 step "chrome-headless-shell" update_chrome_headless_shell
 
+# tmux is not upgraded here on Linux (on macOS brew upgrade does): a new client
+# cannot talk to a running server of another version, so an upgrade cuts off
+# every open session until its server restarts. Only report a newer release;
+# upgrade by hand when no tmux server is running. Last, so it is not scrolled away.
+check_tmux () {
+  local current latest
+  command -v tmux >/dev/null 2>&1 || return 0
+  current=$(tmux -V 2>/dev/null | awk '{ print $2 }')
+  current=${current#next-}
+  latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/tmux/tmux/releases/latest) || return 0
+  latest=${latest##*/}
+  case "$latest" in ''|latest|releases) return 0 ;; esac
+  if [ -n "$current" ] && [ "$current" != "$latest" ] &&
+     [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ]; then
+    warn "tmux $latest is out, $(command -v tmux) is $current: not upgraded automatically, upgrade by hand when no tmux server is running"
+  else
+    success "tmux $current is up to date"
+  fi
+}
+check_tmux || true
+
 echo ""
 if [ ${#failed[@]} -gt 0 ]; then
   fail "failed: ${failed[*]}"
