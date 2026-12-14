@@ -22,14 +22,9 @@ cargo install --locked zoxide bat fd-find eza git-delta
 cargo install --locked skim --no-default-features --features cli
 
 # skim shell integration (key-bindings for Ctrl-R, etc.) from the release
-# matching sk. With the vim plugin, ~/.skim is vim-plug's clone of skim, which
-# already has the file; writing into it would leave the clone dirty and break
-# PlugUpdate.
-if [ -d "$HOME/.skim/.git" ]; then
-    echo "  skim key-bindings: provided by the vim plugin's clone in ~/.skim"
-else
-    version=$(sk --version | awk '{ print $2 }')
-    mkdir -p "$HOME/.skim/shell"
-    curl -fsSL -o "$HOME/.skim/shell/key-bindings.bash" \
-      "https://raw.githubusercontent.com/skim-rs/skim/v$version/shell/key-bindings.bash"
-fi
+# matching sk. ~/.skim holds only this file; the vim plugin clones skim into
+# ~/.vim/plugged instead.
+version=$(sk --version | awk '{ print $2 }')
+mkdir -p "$HOME/.skim/shell"
+curl -fsSL -o "$HOME/.skim/shell/key-bindings.bash" \
+  "https://raw.githubusercontent.com/skim-rs/skim/v$version/shell/key-bindings.bash"

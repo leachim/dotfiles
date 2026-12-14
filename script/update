@@ -63,15 +63,12 @@ update_cargo () {
   fi
 }
 
-# skim shell integration. With the vim plugin, ~/.skim is vim-plug's clone of
-# skim and PlugUpdate updates it; writing into it would leave the clone dirty and
-# break that pull. Otherwise rust/install.sh downloaded the file once, so refetch
-# it from the release matching the sk that cargo just updated.
+# skim shell integration: rust/install.sh downloaded the file once, so refetch
+# it from the release matching the sk that cargo just updated. ~/.skim is no
+# longer vim-plug's clone (the plugin lives in ~/.vim/plugged).
 update_skim_bindings () {
   local bindings="$HOME/.skim/shell/key-bindings.bash" version
-  if [ -d "$HOME/.skim/.git" ]; then
-    skip "skim key-bindings (~/.skim is updated with the vim plugins)"
-  elif [ -f "$bindings" ] && command -v sk >/dev/null 2>&1; then
+  if [ -f "$bindings" ] && command -v sk >/dev/null 2>&1; then
     version=$(sk --version | awk '{ print $2 }')
     [ -n "$version" ]
     info "skim key-bindings ($version)"
@@ -91,6 +88,12 @@ update_vim_plugins () {
   local vim_plug="$HOME/.vim/autoload/plug.vim"
   local nvim_plug="$HOME/.local/share/nvim/site/autoload/plug.vim"
   local plug
+  # nvim's copy also when missing: nvim may arrive after vim/install.sh ran, and
+  # without it the update falls back to vim, which needs a terminal
+  if command -v nvim >/dev/null 2>&1 && [ -f "$vim_plug" ]; then
+    mkdir -p "$(dirname "$nvim_plug")"
+    touch "$nvim_plug"
+  fi
   for plug in "$vim_plug" "$nvim_plug"; do
     if [ -f "$plug" ]; then
       info "vim-plug ($plug)"
@@ -281,20 +284,43 @@ update_uv () {
 
 # Without bun, the bun/packages.txt packages that npm installed globally (e.g.
 # under nvm). Only upgrades those already installed, like the rest of this script.
+#
+# On the NFS home a binary that a running process holds (every open codex
+# session) turns into an undeletable .nfsXXXX file when unlinked: npm then fails
+# with EBUSY half-way and leaves the package without its files. Renaming works
+# while files are open, so each package directory is moved aside first and npm
+# installs into an empty place. Directories moved aside earlier, and npm's own
+# .<name>-XXXX leftovers, are deleted once nothing holds them any more.
 update_npm_globals () {
-  local pkg pkgs=()
+  local pkg pkgs=() root stale moved=() dir
+  root=$(npm root -g)
+  stale="$(dirname "$root")/.npm-stale"
   while IFS= read -r pkg || [ -n "$pkg" ]; do
     [ -z "$pkg" ] && continue
     if npm ls -g --depth=0 "$pkg" >/dev/null 2>&1; then
-      pkgs+=("$pkg@latest")
+      pkgs+=("$pkg")
     fi
   done < "$DOTFILES_ROOT/bun/packages.txt"
   if [ ${#pkgs[@]} -eq 0 ]; then
     skip "npm global packages (bun not installed, none of bun/packages.txt installed with npm)"
     return
   fi
-  info "npm install -g ${pkgs[*]}"
-  npm install -g "${pkgs[@]}"
+  rm -rf "$stale"/* 2>/dev/null || true
+  for pkg in "${pkgs[@]}"; do
+    rm -rf "$(dirname "$root/$pkg")"/."$(basename "$pkg")"-* 2>/dev/null || true
+    dir="$stale/$(date +%Y%m%d%H%M%S)-${pkg//\//-}"
+    mkdir -p "$stale"
+    mv "$root/$pkg" "$dir"
+    moved+=("$pkg=$dir")
+  done
+  info "npm install -g ${pkgs[*]/%/@latest}"
+  if ! npm install -g "${pkgs[@]/%/@latest}"; then
+    # Put back what npm did not replace, so a failed download leaves the old versions
+    for dir in "${moved[@]}"; do
+      [ -e "$root/${dir%%=*}" ] || mv "${dir#*=}" "$root/${dir%%=*}"
+    done
+    return 1
+  fi
   success "npm global packages"
 }
 
