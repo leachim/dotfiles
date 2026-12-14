@@ -23,8 +23,8 @@ Bootstrap will prompt you for:
    - Tmux plugins (TPM)
    - Starship prompt
    - Rust (via rustup)
-   - CLI tools as GitHub release binaries (Linux): gh, fzf, nvim, tectonic, starship, and
-     rg, sk, bat, fd, eza, delta, zoxide on hosts without cargo
+   - CLI tools as GitHub release binaries: gh, fzf, nvim, tectonic, starship, rg, sk,
+     bat, fd, delta, zoxide
    - uv
    - chrome-headless-shell
    - Claude Code config
@@ -78,9 +78,9 @@ gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 │   ├── mail-trash-read/        Marks Exchange calendar items in Mail's trash as read (hourly at :56)
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
 ├── pixi/              pixi installer
-├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
+├── release/           CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
 ├── ruby/              Ruby/RVM config
-├── rust/              Rust install via rustup
+├── rust/              Rust toolchain via rustup
 ├── script/            Bootstrap, install, update, link
 ├── starship/          Starship prompt config
 ├── system/            Environment, PATH, keys, aliases (*.zsh)
@@ -318,9 +318,9 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | Vim/Neovim | Yes | Yes |
 | Tmux | Yes | Yes |
 | Git config | Yes | Yes |
-| Starship prompt | Homebrew | GitHub release binary |
+| Starship prompt | GitHub release binary | GitHub release binary |
 | Rust | rustup | rustup |
-| gh, nvim, fzf, tectonic, rg… | Brewfile | GitHub release binaries |
+| gh, nvim, fzf, tectonic, rg… | GitHub release binaries | GitHub release binaries |
 | pixi | Optional | Optional |
 | Homebrew + Brewfile | Yes | -- |
 | macOS defaults | Yes | -- |
@@ -336,10 +336,7 @@ upgrades everything here except the rows marked by hand.
 
 | Tool | macOS | Linux | Defined in |
 |------|-------|-------|------------|
-| gh, nvim, starship | Brewfile | GitHub release binary | `homebrew/Brewfile.symlink`, `release/install.sh` |
-| fzf, tectonic | -- | GitHub release binary | `release/install.sh` |
-| rg | -- | GitHub release binary (hosts without cargo) | `release/install.sh` |
-| sk, bat, fd, eza, delta, zoxide | cargo | cargo, else GitHub release binary | `rust/install.sh`, `release/install.sh` |
+| gh, fzf, nvim, tectonic, starship, rg, sk, bat, fd, delta, zoxide | GitHub release binary | GitHub release binary | `release/install.sh` |
 | Rust toolchain | rustup | rustup (not on the clusters) | `rust/install.sh` |
 | uv, its Pythons and tools | standalone installer | standalone installer | `uv/install.sh` |
 | pixi | pixi installer | pixi installer | `pixi/install.sh` |
@@ -358,7 +355,8 @@ logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
 zoxide; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
-for 7 days (`DOTFILES_RELEASE_MIN_AGE_DAYS`, 0 to skip the wait): while the
+for 3 days (`DOTFILES_RELEASE_MIN_AGE_DAYS`, 0 to skip the wait, or
+`release/install.sh --now <tool>` for one run): while the
 latest is younger, the newest release past the wait is taken instead, which
 needs a logged-in `gh`. Vendor-updated tools (claude, codex, agy, uv) are not
 delayed.

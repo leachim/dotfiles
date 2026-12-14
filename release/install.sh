@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 #
-# Command-line tools as prebuilt GitHub release binaries, on every Linux host
-# (clusters and desktops): no toolchain in the home quota and no compiling on
-# shared login nodes. macOS gets its tools from Homebrew instead.
+# Command-line tools as prebuilt GitHub release binaries, the same set on every
+# host (macOS, Linux desktops and clusters): no toolchain in the home quota, no
+# compiling on shared login nodes, and the same release delay for every tool.
 #
 # Binaries go into ~/.local/<arch>/bin where that exists (hosts whose NFS home
 # is shared across architectures, see hosts/hostnames/), else ~/.local/bin.
 # The release tag of each one is recorded next to it, so a rerun downloads only
 # what has a newer release.
 #
-# With DOTFILES_UPGRADE (set by script/update) only tools already in the bin dir
-# are updated; without it every tool below is installed. Tool names as
+# With DOTFILES_UPGRADE (set by script/update) only tools already installed are
+# updated: in the bin dir, or anywhere on PATH (a copy from cargo or Homebrew is
+# then replaced by the release binary, which comes first on PATH); without it
+# every tool below is installed. Tool names as
 # arguments limit a run to those (starship/install.sh runs it with starship).
+# --now installs the latest release without the delay below:
+#   release/install.sh --now fzf
 #
 # Left out on purpose, upgraded by hand: tmux (a new client cannot talk to a
 # running server of another version) and mmseqs/foldseek (a new version can
@@ -19,16 +23,18 @@
 
 set -e -o pipefail
 
-if [ "$(uname -s)" != Linux ]; then
-  echo "  release binaries: Linux only (macOS uses Homebrew)"
-  exit 0
-fi
-
 arch=$(uname -m)
 case "$arch" in
-  x86_64)  goarch=amd64 ;;
-  aarch64) goarch=arm64 ;;
+  x86_64)        goarch=amd64 ;;
+  aarch64|arm64) arch=aarch64 goarch=arm64 ;;
   *) echo "  release binaries: unsupported architecture $arch"; exit 1 ;;
+esac
+# os: how release file names spell this system (matched ignoring case).
+# targets: its Rust target triples, preferred first (a static musl build on Linux).
+case "$(uname -s)" in
+  Linux)  os=linux targets="$arch-unknown-linux-musl $arch-unknown-linux-gnu" ;;
+  Darwin) os='(darwin|macos)' targets="$arch-apple-darwin" ;;
+  *) echo "  release binaries: unsupported system $(uname -s)"; exit 1 ;;
 esac
 
 # A home with any ~/.local/<arch>/bin is shared across architectures: then this
@@ -54,38 +60,42 @@ prefix=$(dirname "$bin_dir")
 tag_dir="$bin_dir/.release-tags"
 mkdir -p "$bin_dir" "$tag_dir"
 
-# Tools marked cargo are left to cargo on hosts that have it (rust/install.sh,
-# then cargo install-update in script/update): ~/.local/bin comes before
-# ~/.cargo/bin on PATH, so a copy made here would shadow cargo's and never be
-# updated by it.
-has_cargo=
-command -v cargo >/dev/null 2>&1 && has_cargo=1
-
-# name, GitHub repo, cargo or -, attest or -, release asset. The asset is
-# "rust" for an <arch>-unknown-linux-{musl,gnu} tarball, else an extended regex
-# in which {arch} stands for uname -m and {goarch} for its Go name (amd64,
-# arm64). attest: the project publishes GitHub build attestations for its
-# release archives, so one is required (see verify_attestation).
+# name, GitHub repo, attest or -, release asset. The asset is "rust" for an
+# archive named by a Rust target triple (see targets), else an extended regex, matched ignoring case, in which
+# {os} stands for this system's name, {arch} for x86_64 or aarch64 and {goarch}
+# for its Go name (amd64, arm64). attest: the project publishes GitHub build
+# attestations for its release archives, so one is required (see
+# verify_attestation).
 TOOLS='
-sk        skim-rs/skim                   cargo  -       rust
-bat       sharkdp/bat                    cargo  -       rust
-fd        sharkdp/fd                     cargo  attest  rust
-eza       eza-community/eza              cargo  -       rust
-delta     dandavison/delta               cargo  -       rust
-zoxide    ajeetdsouza/zoxide             cargo  attest  rust
-rg        BurntSushi/ripgrep             cargo  attest  rust
-tectonic  tectonic-typesetting/tectonic  -      -       rust
-gh        cli/cli                        -      attest  ^gh_[0-9.]+_linux_{goarch}\.tar\.gz$
-fzf       junegunn/fzf                   -      -       ^fzf-[0-9.]+-linux_{goarch}\.tar\.gz$
-nvim      neovim/neovim                  -      -       ^nvim-linux-({arch}|{goarch})\.tar\.gz$
-starship  starship/starship              -      -       rust
+gh        cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
+sk        skim-rs/skim                   -       rust
+bat       sharkdp/bat                    -       rust
+fd        sharkdp/fd                     attest  rust
+delta     dandavison/delta               -       rust
+zoxide    ajeetdsouza/zoxide             attest  rust
+rg        BurntSushi/ripgrep             attest  rust
+tectonic  tectonic-typesetting/tectonic  -       rust
+fzf       junegunn/fzf                   -       ^fzf-[0-9.]+-{os}_{goarch}\.tar\.gz$
+nvim      neovim/neovim                  -       ^nvim-{os}-({arch}|{goarch})\.tar\.gz$
+starship  starship/starship              -       rust
 '
 
+# GNU date on Linux, BSD date on macOS: seconds since the epoch of an ISO 8601
+# UTC time
+epoch () {
+  date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s
+}
+
 # A release file is installed only once it has been on GitHub for min_age days
-# (DOTFILES_RELEASE_MIN_AGE_DAYS, default 7; 0 turns the delay off): a
+# (DOTFILES_RELEASE_MIN_AGE_DAYS, default 3; 0 turns the delay off): a
 # compromised release is usually found and pulled within days. It counts from
 # the file's upload, so a file replaced later starts over.
-min_age=${DOTFILES_RELEASE_MIN_AGE_DAYS:-7}
+min_age=${DOTFILES_RELEASE_MIN_AGE_DAYS:-3}
+names=()
+for a in "$@"; do
+  if [ "$a" = --now ]; then min_age=0; else names+=("$a"); fi
+done
+set -- ${names[@]+"${names[@]}"}
 case "$min_age" in
   ''|*[!0-9]*) echo "  release binaries: DOTFILES_RELEASE_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
 esac
@@ -97,7 +107,11 @@ has_gh=
 if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
   has_gh=1
 else
-  echo "  release binaries: no logged-in gh, attestations are not checked and a release under $min_age days old is waited out"
+  if [ "$min_age" -gt 0 ]; then
+    echo "  release binaries: no logged-in gh, attestations are not checked and a release under $min_age days old is waited out"
+  else
+    echo "  release binaries: no logged-in gh, attestations are not checked"
+  fi
 fi
 
 # A GitHub build attestation proves the archive was built by a workflow in the
@@ -129,18 +143,19 @@ verify_attestation () {
   echo "  $name: attestation verified"
 }
 
-# The asset for this architecture. For "rust": a static musl build if there is
-# one, else gnu; tarballs only, so eza's _no_libgit variant is skipped.
+# The asset for this system and architecture; for "rust" the first of targets
+# that has an archive.
 pick_asset () {
-  local spec=$1 assets=$2 libc re
+  local spec=$1 assets=$2 target re
   if [ "$spec" = rust ]; then
-    for libc in musl gnu; do
-      echo "$assets" | grep -E "(^|[-_])$arch-unknown-linux-$libc\.(tar\.gz|tgz|tar\.xz)$" | head -1
+    for target in $targets; do
+      echo "$assets" | grep -E "(^|[-_])$target\.(tar\.gz|tgz|tar\.xz)$" | head -1
     done | head -1
   else
-    re=${spec//\{arch\}/$arch}
+    re=${spec//\{os\}/$os}
+    re=${re//\{arch\}/$arch}
     re=${re//\{goarch\}/$goarch}
-    echo "$assets" | grep -E "$re" | head -1
+    echo "$assets" | grep -i -E "$re" | head -1
   fi
 }
 
@@ -185,16 +200,18 @@ release_asset () {
     echo "  no upload time for $asset in $repo $tag"
     return 1
   fi
-  age=$(( ($(date +%s) - $(date -d "$when" +%s)) / 86400 ))
+  if ! when=$(epoch "$when"); then
+    echo "  cannot read the upload time of $asset in $repo $tag"
+    return 1
+  fi
+  age=$(( ($(date +%s) - when) / 86400 ))
 }
 
 # The newest release published at least min_age days ago (no drafts or
 # prereleases). Lists releases, so it needs the API: a logged-in gh.
 older_release () {
-  local cutoff
-  cutoff=$(date -u -d "-$min_age days" +%Y-%m-%dT%H:%M:%SZ) || return 1
   gh api "repos/$1/releases?per_page=30" \
-    --jq "[.[] | select(.draft | not) | select(.prerelease | not) | select(.published_at <= \"$cutoff\")][0].tag_name // empty"
+    --jq "[.[] | select(.draft | not) | select(.prerelease | not) | select((.published_at | fromdateiso8601) <= now - $min_age * 86400)][0].tag_name // empty"
 }
 
 # Whether version tag $1 sorts after $2
@@ -205,7 +222,7 @@ newer () {
 # Called on the left of ||, where set -e does not apply: every step checks itself.
 install_tool () {
   local name=$1 repo=$2 attest=$3 spec=$4 tag latest installed asset age tmp exe
-  if [ -n "$DOTFILES_UPGRADE" ] && [ ! -e "$bin_dir/$name" ]; then
+  if [ -n "$DOTFILES_UPGRADE" ] && [ ! -e "$bin_dir/$name" ] && ! command -v "$name" >/dev/null 2>&1; then
     return 0
   fi
   # The tag recorded at install; empty for a copy installed some other way
@@ -226,7 +243,7 @@ install_tool () {
   tag=$latest
   release_asset "$repo" "$spec" "$tag" || return 1
   if [ -z "$asset" ]; then
-    echo "  $name: no $arch Linux tarball in $repo $tag"
+    echo "  $name: no $(uname -s) $arch release file in $repo $tag"
     return 1
   fi
   if [ "$age" -lt "$min_age" ]; then
@@ -248,7 +265,7 @@ install_tool () {
     fi
     release_asset "$repo" "$spec" "$tag" || return 1
     if [ -z "$asset" ]; then
-      echo "  $name: no $arch Linux tarball in $repo $tag"
+      echo "  $name: no $(uname -s) $arch release file in $repo $tag"
       return 1
     fi
     if [ "$age" -lt "$min_age" ]; then
@@ -258,7 +275,7 @@ install_tool () {
     fi
     echo "  $name: $latest is too new, taking $tag"
   fi
-  tmp=$(mktemp -d) || return 1
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/release.XXXXXX") || return 1
   # Copy next to the target and rename over it: a rename works while the old
   # binary is running, where overwriting in place fails with "Text file busy".
   # The tag is recorded only after the rename, so a failure retries next run.
@@ -303,22 +320,14 @@ for name in "$@"; do
 done
 
 failed=()
-cargo_tools=()
-while read -r name repo cargo attest spec; do
+while read -r name repo attest spec; do
   [ -z "$name" ] && continue
   if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qxF "$name"; then
-    continue
-  fi
-  if [ "$cargo" = cargo ] && [ -n "$has_cargo" ]; then
-    cargo_tools+=("$name")
     continue
   fi
   install_tool "$name" "$repo" "$attest" "$spec" || failed+=("$name")
 done <<< "$TOOLS"
 
-if [ ${#cargo_tools[@]} -gt 0 ]; then
-  echo "  cargo is installed, left to it: ${cargo_tools[*]}"
-fi
 if [ ${#failed[@]} -gt 0 ]; then
   echo "  release binaries failed: ${failed[*]}"
   exit 1

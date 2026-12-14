@@ -750,7 +750,7 @@ pdp() {
 }
 
 # Rust CLI tools
-alias tre='eza --tree'
+alias tre='tree'
 
 # zoxide interactive directory jump (uses skim instead of fzf)
 j() {

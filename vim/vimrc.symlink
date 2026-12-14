@@ -261,8 +261,8 @@ Plug 'ekalinin/Dockerfile.vim'
 "Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --all' } -> replaced
 "by skim
 " Default plugged dir, not ~/.skim: that holds the bash key-bindings file
-" rust/install.sh downloads, and vim-plug cannot clone into it (PlugClean required)
-Plug 'skim-rs/skim', { 'tag': 'v*' }  " releases only; sk binary from cargo or release/install.sh
+" release/install.sh downloads, and vim-plug cannot clone into it (PlugClean required)
+Plug 'skim-rs/skim', { 'tag': 'v*' }  " releases only; sk binary from release/install.sh
 Plug 'mileszs/ack.vim'
 
 " git integration
