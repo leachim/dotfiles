@@ -163,5 +163,3 @@ add-zsh-hook precmd __reset_mouse_reporting
 # same). typeset -U keeps the first copy, so this moves it to the front.
 [ -d "$HOME/.local/bin" ] && path=("$HOME/.local/bin" $path)
 
-# bun completions
-[ -s "/Users/michaes/.bun/_bun" ] && source "/Users/michaes/.bun/_bun"

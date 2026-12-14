@@ -3,7 +3,7 @@
 # bs-* Linux hosts (see hosts/hostnames/bs.sh): /etc/profile has already made
 # TMOUT=1800 readonly, which this shell cannot undo. Replace it with a non-login
 # shell started without TMOUT, which claims TMOUT=0 itself. Done first so the
-# rest of the chain runs only once, in the new shell (it gets PATH, cargo and bun
+# rest of the chain runs only once, in the new shell (it gets PATH and cargo
 # from ~/.bashrc/~/.profile). Only for interactive terminal sessions, not
 # `bash -lc cmd` or scp. The non-login shell never reads this file, so no loop.
 case "$HOSTNAME" in
@@ -21,8 +21,3 @@ if [ -z "${__DOTFILES_BASHRC_SOURCED:-}" ] && [ -f ~/.bashrc ]; then
     source ~/.bashrc
 fi
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-

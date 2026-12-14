@@ -201,10 +201,6 @@ esac
 # Optional tool initialization (guarded for portability)
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 
-# Bun
-export BUN_INSTALL="$HOME/.bun"
-[ -d "$BUN_INSTALL" ] && export PATH="$BUN_INSTALL/bin:$PATH"
-
 # Disable starship in vscode terminal
 if [[ "$TERM_PROGRAM" == "vscode" ]]; then
     STARSHIP_DISABLE="true"

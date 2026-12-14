@@ -298,89 +298,6 @@ update_uv () {
   success "uv"
 }
 
-# Without bun, the bun/packages.txt packages that npm installed globally (e.g.
-# under nvm). Only upgrades those already installed, like the rest of this script.
-#
-# On the NFS home a binary that a running process holds (e.g. every open codex
-# session, when codex came from npm) turns into an undeletable .nfsXXXX file when unlinked: npm then fails
-# with EBUSY half-way and leaves the package without its files. Renaming works
-# while files are open, so each package directory is moved aside first and npm
-# installs into an empty place. Directories moved aside earlier, and npm's own
-# .<name>-XXXX leftovers, are deleted once nothing holds them any more.
-update_npm_globals () {
-  local pkg pkgs=() root stale moved=() dir
-  root=$(npm root -g)
-  stale="$(dirname "$root")/.npm-stale"
-  while IFS= read -r pkg || [ -n "$pkg" ]; do
-    [ -z "$pkg" ] && continue
-    if npm ls -g --depth=0 "$pkg" >/dev/null 2>&1; then
-      pkgs+=("$pkg")
-    fi
-  done < "$DOTFILES_ROOT/bun/packages.txt"
-  if [ ${#pkgs[@]} -eq 0 ]; then
-    skip "npm global packages (bun not installed, none of bun/packages.txt installed with npm)"
-    return
-  fi
-  rm -rf "$stale"/* 2>/dev/null || true
-  mkdir -p "$stale"
-  for pkg in "${pkgs[@]}"; do
-    rm -rf "$(dirname "$root/$pkg")"/."$(basename "$pkg")"-* 2>/dev/null || true
-    dir="$stale/$(date +%Y%m%d%H%M%S)-${pkg//\//-}"
-    if ! mv "$root/$pkg" "$dir"; then
-      npm_restore "$root" "${moved[@]}"
-      return 1
-    fi
-    moved+=("$pkg=$dir")
-  done
-  info "npm install -g ${pkgs[*]/%/@latest}"
-  if ! npm install -g "${pkgs[@]/%/@latest}"; then
-    # npm rolls the whole install back on failure: put every old version back,
-    # over whatever partial directory npm left
-    npm_restore "$root" "${moved[@]}"
-    return 1
-  fi
-  success "npm global packages"
-}
-
-# Move package dirs saved as <pkg>=<dir> back into the npm root
-npm_restore () {
-  local root=$1 entry pkg
-  shift
-  for entry in "$@"; do
-    pkg=${entry%%=*}
-    if [ -e "$root/$pkg" ]; then
-      mv "$root/$pkg" "${entry#*=}.partial" || rm -rf "$root/$pkg"
-    fi
-    mv "${entry#*=}" "$root/$pkg"
-  done
-}
-
-# Bun and its global packages (bun/packages.txt). --latest
-# because the recorded caret ranges would otherwise pin 0.x packages to a minor.
-update_bun () {
-  local global_dir="${BUN_INSTALL_GLOBAL_DIR:-$HOME/.bun/install/global}"
-  if ! command -v bun >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
-    update_npm_globals
-  elif ! command -v bun >/dev/null 2>&1; then
-    skip "bun (not installed)"
-  elif ! bun --version >/dev/null 2>&1; then
-    # The NFS home is shared across architectures; skip a bun built for another one
-    skip "bun ($(command -v bun) does not run on $(uname -m))"
-  else
-    info "bun upgrade"
-    bun upgrade
-    # bun/install.sh writes this package.json; without it bun adopts ~/package.json
-    if [ -f "$global_dir/package.json" ]; then
-      info "bun update -g --latest"
-      # From $HOME, as in bun/install.sh: bun walks up from the cwd for a package.json
-      (cd "$HOME" && bun update -g --latest)
-    else
-      skip "bun global packages ($global_dir/package.json not found)"
-    fi
-    success "bun"
-  fi
-}
-
 # chrome-headless-shell, moved to the current stable build by its installer
 update_chrome_headless_shell () {
   if [ -d "$HOME/.local/share/chrome-headless-shell" ]; then
@@ -413,7 +330,6 @@ step "opencode" update_opencode
 step "agy" update_agy
 step "pixi" update_pixi
 step "uv" update_uv
-step "bun" update_bun
 step "chrome-headless-shell" update_chrome_headless_shell
 
 # tmux is not upgraded here on Linux (on macOS brew upgrade does): a new client

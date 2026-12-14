@@ -26,8 +26,7 @@ Bootstrap will prompt you for:
    - CLI tools as GitHub release binaries (Linux): gh, fzf, nvim, tectonic, starship, and
      rg, sk, bat, fd, eza, delta, zoxide on hosts without cargo
    - uv
-   - Bun and the global packages in bun/packages.txt
-   - chrome-headless-shell (needs Bun)
+   - chrome-headless-shell
    - Claude Code config
    - Codex CLI config
    - Ghostty config (links ~/.config/ghostty; the app comes from the Brewfile)
@@ -80,7 +79,6 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── automations/       launchd agents, one folder each with its own install.sh (macOS)
 │   ├── mail-trash-read/        Marks Exchange calendar items in Mail's trash as read (hourly at :56)
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
-├── bun/               Bun runtime and its global packages
 ├── pixi/              pixi installer
 ├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
 ├── ruby/              Ruby/RVM config
@@ -347,11 +345,10 @@ upgrades everything here except the rows marked by hand.
 | sk, bat, fd, eza, delta, zoxide | cargo | cargo, else GitHub release binary | `rust/install.sh`, `release/install.sh` |
 | Rust toolchain | rustup | rustup (not on the clusters) | `rust/install.sh` |
 | uv, its Pythons and tools | standalone installer | standalone installer | `uv/install.sh` |
-| bun; chub | bun installer; bun globals | same (npm under nvm without bun) | `bun/install.sh`, `bun/packages.txt` |
 | pixi | pixi installer | pixi installer | `pixi/install.sh` |
 | claude, codex, agy | vendor installer | vendor installer, into `~/.local/bin` | `claude/install.sh`, `codex/install.sh`, `antigravity/install.sh` |
 | opencode | -- | vendor installer, into `~/.opencode` | `opencode/install.sh` |
-| chrome-headless-shell | via bunx | via bunx | `chrome/install.sh` |
+| chrome-headless-shell | Chrome for Testing download | Chrome for Testing download | `chrome/install.sh` |
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
 | tmux | Brewfile | by hand: a new client cannot talk to a running server of another version; `script/update` warns when a newer release is out | -- |
 | mmseqs, foldseek | -- | by hand: a new version can change results | -- |

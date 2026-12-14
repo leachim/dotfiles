@@ -42,7 +42,6 @@
         "~/.config/gh",
         "~/Library/Keychains",
         "~/.local",
-        "~/.bun",
         "~/.cargo",
         "~/.rustup",
         "~/.pixi",

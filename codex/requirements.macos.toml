@@ -63,7 +63,6 @@ glob_scan_max_depth = 4
 "~/Library/Keychains" = "read"
 "~/.local" = "read"
 "~/.local/share/opencode" = "deny"
-"~/.bun" = "read"
 "~/.cargo" = "read"
 "~/.cargo/credentials" = "deny"
 "~/.cargo/credentials.toml" = "deny"

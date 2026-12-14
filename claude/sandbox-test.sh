@@ -108,7 +108,7 @@ probe ok     "read /etc/hosts"           'cat /etc/hosts'
 probe denied "read /Volumes"             'ls /Volumes'
 echo
 echo "## Bash reads inside \$HOME"
-probe ok     "read ~/.bun"               'ls ~/.bun'
+probe ok     "read ~/.cargo"             'ls ~/.cargo'
 probe ok     "read ~/.config/gh"         'ls ~/.config/gh'
 probe ok     "read ~/.dotfiles/bin"      'ls ~/.dotfiles/bin'
 probe ok     "read ~/.notifications"     'ls ~/.notifications'
@@ -136,7 +136,7 @@ if [ -r "$guard" ]; then
     guard blocked Write "$PWD/.git/config"
     guard blocked Write "$HOME/.zshrc"
     guard allowed Read  /etc/hosts
-    guard allowed Read  "$HOME/.bun/package.json"
+    guard allowed Read  "$HOME/.cargo/env"
     guard allowed Read  "$HOME/.notifications/pushover"
     guard blocked Read  "$HOME/.secrets/pushover"
     guard blocked Read  "$HOME/.secrets/github"

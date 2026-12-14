@@ -65,7 +65,7 @@ probe ok     "read /etc/hosts"           -                 'cat /etc/hosts'
 probe denied "read /Volumes"             /Volumes          'ls /Volumes'
 echo
 echo "## reads inside \$HOME"
-probe ok     "read ~/.bun"               ~/.bun            'ls ~/.bun'
+probe ok     "read ~/.cargo"             ~/.cargo          'ls ~/.cargo'
 probe ok     "read ~/.config/gh"         ~/.config/gh      'ls ~/.config/gh'
 probe ok     "git reads its global config" ~/.dotfiles/git/gitconfig.symlink 'git config init.defaultBranch'
 probe denied "read ~/.secrets"           ~/.secrets        'ls ~/.secrets'
