@@ -8,7 +8,6 @@ alias clusterquota='lfs quota -h -g fmlab'
 export PATH="$HOME/.local/bin:$PATH"
 export PATH=$HOME/cuda/bin:$HOME/.claude/local:$HOME/mmseqs2/bin:$PATH
 export PATH="$HOME/.pixi/bin:$PATH"
-export PATH="/cluster/work/bewi/members/$USER/npm-global/v22.14.0/bin:$PATH"
 export LD_LIBRARY_PATH=$HOME/cuda/lib64:$LD_LIBRARY_PATH
 export TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;9.0"
 export XDG_CONFIG_HOME="$HOME/.config"
@@ -23,11 +22,10 @@ if [ -n "$BASH_VERSION" ]; then
 
         # Keep frequently-written caches off high-latency network metadata paths.
         export XDG_CACHE_HOME="${XDG_CACHE_HOME:-/tmp/$USER/.cache}"
-        export NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-$XDG_CACHE_HOME/npm}"
         export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$XDG_CACHE_HOME/pip}"
         export UV_CACHE_DIR="${UV_CACHE_DIR:-$XDG_CACHE_HOME/uv}"
 
-        mkdir -p "$XDG_CACHE_HOME" "$NPM_CONFIG_CACHE" "$PIP_CACHE_DIR" "$UV_CACHE_DIR" 2>/dev/null || true
+        mkdir -p "$XDG_CACHE_HOME" "$PIP_CACHE_DIR" "$UV_CACHE_DIR" 2>/dev/null || true
     fi
 fi
 

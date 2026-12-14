@@ -220,13 +220,6 @@ fi
 [ -f ~/.localrc ] && source ~/.localrc
 
 
-export NVM_DIR="$HOME/.config/nvm"
-# ~/.profile (sourced above) already loaded nvm and put the default node on PATH
-if ! command -v nvm >/dev/null 2>&1; then
-    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-fi
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
-
 # opencode (installed per-machine; path added by hosts/*.sh where present)
 [ -d "$HOME/.opencode/bin" ] && export PATH="$HOME/.opencode/bin:$PATH"
 
