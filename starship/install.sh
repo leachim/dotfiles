@@ -13,10 +13,7 @@ fi
 if [ "$(uname -s)" = Darwin ]; then
   brew install starship
 else
-  echo "  starship: installing via official installer"
-  # starship's installer exits 1 if --bin-dir does not already exist
-  mkdir -p "$HOME/.local/bin"
-  curl -sS https://starship.rs/install.sh | sh -s -- -y --bin-dir "$HOME/.local/bin"
-  # The pipeline's status is sh's, which hides a failed download
-  "$HOME/.local/bin/starship" --version >/dev/null
+  # A release binary like the other Linux tools: per architecture on a shared
+  # home, and script/update upgrades it with them
+  exec bash "$(dirname "$0")/../release/install.sh" starship
 fi

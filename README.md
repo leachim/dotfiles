@@ -23,7 +23,7 @@ Bootstrap will prompt you for:
    - Tmux plugins (TPM)
    - Starship prompt
    - Rust (via rustup)
-   - CLI tools as GitHub release binaries (Linux): gh, fzf, nvim, tectonic, and
+   - CLI tools as GitHub release binaries (Linux): gh, fzf, nvim, tectonic, starship, and
      rg, sk, bat, fd, eza, delta, zoxide on hosts without cargo
    - uv
    - Bun and the global packages in bun/packages.txt
@@ -82,7 +82,7 @@ re-run the optional installers -- use `script/install` for those. On macOS
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
 ├── bun/               Bun runtime, codex
 ├── pixi/              pixi installer
-├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, Rust tools)
+├── release/           Linux CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
 ├── ruby/              Ruby/RVM config
 ├── rust/              Rust install via rustup
 ├── script/            Bootstrap, install, update, link
@@ -323,7 +323,7 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | Vim/Neovim | Yes | Yes |
 | Tmux | Yes | Yes |
 | Git config | Yes | Yes |
-| Starship prompt | Homebrew | curl installer |
+| Starship prompt | Homebrew | GitHub release binary |
 | Rust | rustup | rustup |
 | gh, nvim, fzf, tectonic, rg… | Brewfile | GitHub release binaries |
 | pixi | Optional | Optional |

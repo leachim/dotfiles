@@ -64,7 +64,7 @@ update_cargo () {
 }
 
 # Prebuilt GitHub release binaries on Linux (release/install.sh): gh, fzf, nvim,
-# tectonic, and the Rust tools on hosts without cargo. Before the skim
+# tectonic, starship, and the Rust tools on hosts without cargo. Before the skim
 # key-bindings so they match the new sk.
 update_release_binaries () {
   if [ "$(uname -s)" != Linux ]; then
@@ -165,21 +165,6 @@ update_tpm () {
     success "tmux plugins"
   else
     skip "tmux plugins (tmux or TPM not installed)"
-  fi
-}
-
-# Starship, only the copy starship/install.sh puts in ~/.local/bin on Linux
-# (macOS: brew upgrade). Reinstalling over a cargo or distro starship would add
-# a second one that shadows it.
-update_starship () {
-  if [ "$(uname -s)" = "Linux" ] && [ "$(command -v starship)" = "$HOME/.local/bin/starship" ]; then
-    info "starship update"
-    # starship's installer exits 1 if --bin-dir does not already exist
-    mkdir -p "$HOME/.local/bin"
-    curl -sS https://starship.rs/install.sh | sh -s -- -y --bin-dir "$HOME/.local/bin"
-    success "starship"
-  else
-    skip "starship (no ~/.local/bin install on Linux; macOS uses brew)"
   fi
 }
 
@@ -415,7 +400,6 @@ step "skim key-bindings" update_skim_bindings
 step "vim plugins" update_vim_plugins
 step "oh-my-zsh" update_omz
 step "tmux plugins" update_tpm
-step "starship" update_starship
 step "claude" update_claude
 step "opencode" update_opencode
 step "agy" update_agy

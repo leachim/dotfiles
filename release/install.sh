@@ -10,7 +10,8 @@
 # what has a newer release.
 #
 # With DOTFILES_UPGRADE (set by script/update) only tools already in the bin dir
-# are updated; without it every tool below is installed.
+# are updated; without it every tool below is installed. Tool names as
+# arguments limit a run to those (starship/install.sh runs it with starship).
 #
 # Left out on purpose, upgraded by hand: tmux (a new client cannot talk to a
 # running server of another version) and mmseqs/foldseek (a new version can
@@ -75,6 +76,7 @@ tectonic  tectonic-typesetting/tectonic  -      rust
 gh        cli/cli                        -      ^gh_[0-9.]+_linux_{goarch}\.tar\.gz$
 fzf       junegunn/fzf                   -      ^fzf-[0-9.]+-linux_{goarch}\.tar\.gz$
 nvim      neovim/neovim                  -      ^nvim-linux-({arch}|{goarch})\.tar\.gz$
+starship  starship/starship              -      rust
 '
 
 # The asset for this architecture. For "rust": a static musl build if there is
@@ -179,10 +181,20 @@ skim_bindings () {
     echo "  sk: key-bindings $1"
 }
 
+for name in "$@"; do
+  if ! echo "$TOOLS" | awk '{ print $1 }' | grep -qxF "$name"; then
+    echo "  release binaries: unknown tool $name"
+    exit 1
+  fi
+done
+
 failed=()
 cargo_tools=()
 while read -r name repo cargo spec; do
   [ -z "$name" ] && continue
+  if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qxF "$name"; then
+    continue
+  fi
   if [ "$cargo" = cargo ] && [ -n "$has_cargo" ]; then
     cargo_tools+=("$name")
     continue
