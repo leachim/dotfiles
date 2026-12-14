@@ -303,8 +303,13 @@ uv_python_upgrade () {
 
 # uv, the Pythons it manages (latest patch of each installed minor version) and
 # its tools. self update only works for the standalone installer, which leaves
-# this receipt; a uv from brew or pip is updated by that instead.
+# a receipt naming the dir it installed into; a uv from brew or pip is updated
+# by that instead. The receipt is one file under ~/.config, so on a home shared
+# across architectures it names whichever uv was installed last, and self update
+# refuses the others: a uv in the home that the receipt does not name is
+# installed again where it is, which rewrites the receipt for it.
 update_uv () {
+  local receipt dir
   if ! command -v uv >/dev/null 2>&1; then
     skip "uv (not installed)"
     return
@@ -314,9 +319,16 @@ update_uv () {
     return
   fi
   # First, so that a uv too old for the commands below can still update itself
-  if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/uv/uv-receipt.json" ]; then
+  receipt="${XDG_CONFIG_HOME:-$HOME/.config}/uv/uv-receipt.json"
+  dir=$(dirname "$(command -v uv)")
+  if [ -f "$receipt" ] && [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["install_prefix"])' "$receipt" 2>/dev/null)" = "$dir" ]; then
     info "uv self update"
     uv self update
+  elif [ -f "$receipt" ] && case "$dir" in "$HOME"/*) true ;; *) false ;; esac; then
+    info "uv: the receipt names another install, installing again into $dir"
+    curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$dir" sh
+    # The pipeline's status is sh's, which hides a failed download
+    "$dir/uv" --version
   fi
   info "uv python upgrade"
   uv_python_upgrade
