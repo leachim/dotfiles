@@ -82,6 +82,16 @@ update_release_binaries () {
 # longer vim-plug's clone (the plugin lives in ~/.vim/plugged).
 update_skim_bindings () {
   local bindings="$HOME/.skim/shell/key-bindings.bash" version
+  # Hosts set up before that still have the old clone: keep only the bindings
+  if [ -d "$HOME/.skim/.git" ]; then
+    info "moving the old vim-plug clone ~/.skim to $DOTFILES_BACKUP_DIR/skim"
+    mkdir -p "$DOTFILES_BACKUP_DIR"
+    mv "$HOME/.skim" "$DOTFILES_BACKUP_DIR/skim"
+    mkdir -p "$HOME/.skim/shell"
+    if [ -f "$DOTFILES_BACKUP_DIR/skim/shell/key-bindings.bash" ]; then
+      cp "$DOTFILES_BACKUP_DIR/skim/shell/key-bindings.bash" "$bindings"
+    fi
+  fi
   if [ -f "$bindings" ] && command -v sk >/dev/null 2>&1; then
     version=$(sk --version | awk '{ print $2 }')
     [ -n "$version" ]
@@ -102,14 +112,15 @@ update_vim_plugins () {
   local vim_plug="$HOME/.vim/autoload/plug.vim"
   local nvim_plug="$HOME/.local/share/nvim/site/autoload/plug.vim"
   local plug
-  # nvim's copy also when missing: nvim may arrive after vim/install.sh ran, and
-  # without it the update falls back to vim, which needs a terminal
-  if command -v nvim >/dev/null 2>&1 && [ -f "$vim_plug" ]; then
-    mkdir -p "$(dirname "$nvim_plug")"
-    touch "$nvim_plug"
-  fi
+  local fetch
   for plug in "$vim_plug" "$nvim_plug"; do
-    if [ -f "$plug" ]; then
+    # nvim's copy also when missing: nvim may arrive after vim/install.sh ran,
+    # and without it the update falls back to vim, which needs a terminal
+    fetch=
+    [ -f "$plug" ] && fetch=1
+    [ "$plug" = "$nvim_plug" ] && [ -f "$vim_plug" ] && command -v nvim >/dev/null 2>&1 && fetch=1
+    if [ -n "$fetch" ]; then
+      mkdir -p "$(dirname "$plug")"
       info "vim-plug ($plug)"
       curl -fsSL -o "$plug.tmp" https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
       mv "$plug.tmp" "$plug"
@@ -320,22 +331,37 @@ update_npm_globals () {
     return
   fi
   rm -rf "$stale"/* 2>/dev/null || true
+  mkdir -p "$stale"
   for pkg in "${pkgs[@]}"; do
     rm -rf "$(dirname "$root/$pkg")"/."$(basename "$pkg")"-* 2>/dev/null || true
     dir="$stale/$(date +%Y%m%d%H%M%S)-${pkg//\//-}"
-    mkdir -p "$stale"
-    mv "$root/$pkg" "$dir"
+    if ! mv "$root/$pkg" "$dir"; then
+      npm_restore "$root" "${moved[@]}"
+      return 1
+    fi
     moved+=("$pkg=$dir")
   done
   info "npm install -g ${pkgs[*]/%/@latest}"
   if ! npm install -g "${pkgs[@]/%/@latest}"; then
-    # Put back what npm did not replace, so a failed download leaves the old versions
-    for dir in "${moved[@]}"; do
-      [ -e "$root/${dir%%=*}" ] || mv "${dir#*=}" "$root/${dir%%=*}"
-    done
+    # npm rolls the whole install back on failure: put every old version back,
+    # over whatever partial directory npm left
+    npm_restore "$root" "${moved[@]}"
     return 1
   fi
   success "npm global packages"
+}
+
+# Move package dirs saved as <pkg>=<dir> back into the npm root
+npm_restore () {
+  local root=$1 entry pkg
+  shift
+  for entry in "$@"; do
+    pkg=${entry%%=*}
+    if [ -e "$root/$pkg" ]; then
+      mv "$root/$pkg" "${entry#*=}.partial" || rm -rf "$root/$pkg"
+    fi
+    mv "${entry#*=}" "$root/$pkg"
+  done
 }
 
 # Bun and its global packages (bun/packages.txt, Codex among them). --latest
