@@ -113,7 +113,7 @@ extends = "confined"
 
 [permissions.agy.filesystem]
 "~/.gemini" = "write"
-"~/.dotfiles/claude/CLAUDE.md" = "read"
+"~/.dotfiles/agents/CLAUDE.md" = "read"
 "~/.dotfiles/antigravity" = "read"
 
 # Credential stores, denied in every profile including :read-only and not

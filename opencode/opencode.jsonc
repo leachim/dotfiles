@@ -4,7 +4,7 @@
   //
   // Layout under $XDG_CONFIG_HOME/opencode (default ~/.config/opencode):
   //   opencode.jsonc  this file
-  //   AGENTS.md       global instructions -> symlinked to ../claude/CLAUDE.md
+  //   AGENTS.md       global instructions -> symlinked to ../agents/CLAUDE.md
   //   agent/*.md      custom agents
   //   command/*.md    custom slash commands
   //
@@ -25,7 +25,7 @@
   // Do not create shareable cloud links for sessions unless asked explicitly.
   "share": "disabled",
 
-  // Mirrors the safety rules in claude/CLAUDE.md, which AGENTS.md points at.
+  // Mirrors the safety rules in agents/CLAUDE.md, which AGENTS.md points at.
   // Enforced by the tool rather than only asked for in the prompt.
   "permission": {
     "edit": "allow",

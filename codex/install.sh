@@ -113,7 +113,7 @@ build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
 
 # Global instructions: the same file as Claude Code's and opencode's, so the
 # personality and safety rules cannot drift apart.
-link_codex_item "$HOME/.dotfiles/claude/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
+link_codex_item "$HOME/.dotfiles/agents/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
 
 # Print the diff a sudo install applies: installed copy (or nothing) -> tracked copy
 show_install_diff () {

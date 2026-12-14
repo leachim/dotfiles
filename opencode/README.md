@@ -6,11 +6,11 @@ Global opencode configuration, symlinked into `$XDG_CONFIG_HOME/opencode`
 | Repo path            | Linked to                        | Purpose                       |
 | -------------------- | -------------------------------- | ----------------------------- |
 | `opencode.jsonc`     | `~/.config/opencode/opencode.jsonc` | Settings and permissions   |
-| `../claude/CLAUDE.md`| `~/.config/opencode/AGENTS.md`   | Global instructions           |
+| `../agents/CLAUDE.md` | `~/.config/opencode/AGENTS.md`   | Global instructions           |
 | `agent/`             | `~/.config/opencode/agent`       | Custom agents (`*.md`)        |
 | `command/`           | `~/.config/opencode/command`     | Custom slash commands (`*.md`)|
 
-Global instructions are a symlink to `../claude/CLAUDE.md` so the personality
+Global instructions are a symlink to `../agents/CLAUDE.md` so the personality
 and safety rules stay in one place across both tools. Anything added there
 applies to opencode too.
 

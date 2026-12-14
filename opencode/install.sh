@@ -6,7 +6,7 @@
 # ~/.config/opencode). Auth tokens live in ~/.local/share/opencode/auth.json
 # and are intentionally NOT tracked.
 #
-# Global instructions (AGENTS.md) are linked to claude/CLAUDE.md so the
+# Global instructions (AGENTS.md) are linked to agents/CLAUDE.md so the
 # personality and safety rules stay in one place across both tools.
 #
 # Backs up existing files/directories to $DOTFILES_BACKUP_DIR or ~/.config/opencode/*.backup
@@ -66,7 +66,7 @@ for file in opencode.jsonc; do
 done
 
 # Global instructions — shared with Claude Code rather than duplicated
-link_opencode "$HOME/.dotfiles/claude/CLAUDE.md" AGENTS.md
+link_opencode "$HOME/.dotfiles/agents/CLAUDE.md" AGENTS.md
 
 # Agent and command directories. Every *.md inside becomes an agent or a
 # command named after the file, so keep documentation in opencode/README.md.

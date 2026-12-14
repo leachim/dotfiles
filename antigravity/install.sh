@@ -6,7 +6,7 @@
 # 2026-06-18. It keeps its user config below ~/.gemini:
 #
 #   ~/.gemini/GEMINI.md                    global instructions, linked to
-#                                          claude/CLAUDE.md so the personality and
+#                                          agents/CLAUDE.md so the personality and
 #                                          safety rules stay in one place
 #   ~/.gemini/config/hooks.json            hooks, linked to hooks.json here
 #   ~/.gemini/antigravity-cli/settings.json
@@ -184,7 +184,7 @@ link_agy () {
 link_agy "$DOTFILES_AGY/hooks.json" config/hooks.json
 
 # Global instructions — shared with Claude Code rather than duplicated
-link_agy "$HOME/.dotfiles/claude/CLAUDE.md" GEMINI.md
+link_agy "$HOME/.dotfiles/agents/CLAUDE.md" GEMINI.md
 
 # Settings: merge the tracked keys into agy's own file. Permission rules are
 # added to the lists already there; any other tracked key replaces its value.

@@ -63,7 +63,8 @@ re-run the optional installers -- use `script/install` for those. On macOS
 ├── bash/              Bash config (bash_profile, bashrc)
 ├── bin/               Executables added to $PATH (dot, utilities)
 ├── chrome/            chrome-headless-shell installer (bin/chrome-headless-shell, bin/chrome-fetch)
-├── claude/            Claude Code config (CLAUDE.md, settings.json, accounts/ seeds)
+├── agents/            CLAUDE.md: the instructions every agent (Claude Code, Codex, opencode, agy) links to
+├── claude/            Claude Code config (settings.json, accounts/ seeds)
 ├── codex/             Codex CLI config (config.toml)
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
 ├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json)
@@ -213,7 +214,7 @@ there is listed below.
   code back. `agy-api` (eu) runs it on the key in `~/.secrets/gemini` instead.
 
 Claude Code, Codex, opencode and Antigravity CLI share one set of instructions.
-`claude/CLAUDE.md` is the single source, linked to `~/.claude/CLAUDE.md`,
+`agents/CLAUDE.md` is the single source, linked to `~/.claude/CLAUDE.md`,
 `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md` and `~/.gemini/GEMINI.md`,
 so the personality and safety rules cannot drift apart. Edit that one file to
 change all four.

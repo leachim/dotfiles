@@ -89,8 +89,10 @@ for entry in "$HOME/.claude:personal" "$HOME/.claude-work:work"; do
     merge_settings "$DOTFILES_CLAUDE/settings.json" "$DOTFILES_CLAUDE/accounts/$ACCOUNT.json" "$CLAUDE_DIR/settings.json"
 
     # Symlink files
+    # CLAUDE.md comes from agents/, the instructions every agent links to.
     for file in CLAUDE.md keybindings.json; do
         src="$DOTFILES_CLAUDE/$file"
+        [ "$file" = CLAUDE.md ] && src="$HOME/.dotfiles/agents/CLAUDE.md"
         dst="$CLAUDE_DIR/$file"
 
         if [ ! -f "$src" ]; then
