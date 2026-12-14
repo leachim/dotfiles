@@ -334,6 +334,36 @@ the box, so `opencode.jsonc` allows it back explicitly.
 | opencode | -- | Yes |
 | Antigravity CLI | Yes | Yes |
 
+## Where each tool comes from
+
+There is no single manifest: each source below has its own list. `script/update`
+upgrades everything here except the rows marked by hand.
+
+| Tool | macOS | Linux | Defined in |
+|------|-------|-------|------------|
+| gh, nvim, starship | Brewfile | GitHub release binary | `homebrew/Brewfile.symlink`, `release/install.sh` |
+| fzf, tectonic | -- | GitHub release binary | `release/install.sh` |
+| rg | -- | GitHub release binary (hosts without cargo) | `release/install.sh` |
+| sk, bat, fd, eza, delta, zoxide | cargo | cargo, else GitHub release binary | `rust/install.sh`, `release/install.sh` |
+| Rust toolchain | rustup | rustup (not on the clusters) | `rust/install.sh` |
+| uv, its Pythons and tools | standalone installer | standalone installer | `uv/install.sh` |
+| bun; codex, chub | bun installer; bun globals | same (npm under nvm without bun) | `bun/install.sh`, `bun/packages.txt` |
+| pixi | pixi installer | pixi installer | `pixi/install.sh` |
+| claude, agy | vendor installer | vendor installer, into `~/.local/bin` | `claude/install.sh`, `antigravity/install.sh` |
+| opencode | -- | vendor installer, into `~/.opencode` | `opencode/install.sh` |
+| chrome-headless-shell | via bunx | via bunx | `chrome/install.sh` |
+| Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
+| tmux | Brewfile | by hand: a new client cannot talk to a running server of another version | -- |
+| mmseqs, foldseek | -- | by hand: a new version can change results | -- |
+| Other CLI tools and apps (jq, ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
+
+Release binaries go into `~/.local/<arch>/bin` on a home shared across
+architectures (one where any `~/.local/<arch>/bin` exists) and into
+`~/.local/bin` otherwise; uv's installer follows the same rule.
+`~/.local/bin` comes first on PATH on every host. The claude and agy installers,
+and the `python3.x` links uv makes, always write there: on a shared home those
+work on one architecture only.
+
 ## Prerequisites
 
 Install these before running bootstrap:

@@ -49,7 +49,7 @@ run_optional "Starship prompt" ./starship/install.sh
 run_optional "Rust (rustup)"  ./rust/install.sh
 # After rustup: where cargo is installed it keeps the Rust tools
 if [ "$(uname -s)" = Linux ]; then
-  run_optional "CLI tools as release binaries (gh, fzf, nvim, tectonic; Rust tools without cargo)" ./release/install.sh
+  run_optional "CLI tools as release binaries (gh, fzf, nvim, tectonic, starship; Rust tools without cargo)" ./release/install.sh
 fi
 run_optional "uv"             ./uv/install.sh
 run_optional "Bun"            ./bun/install.sh
