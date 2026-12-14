@@ -363,7 +363,11 @@ architectures (one where any `~/.local/<arch>/bin` exists) and into
 logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
 zoxide; the `attest` column in `release/install.sh`); the others are trusted
-over HTTPS alone.
+over HTTPS alone. A release file is installed only once it has been on GitHub
+for 7 days (`DOTFILES_RELEASE_MIN_AGE_DAYS`, 0 to skip the wait): while the
+latest is younger, the newest release past the wait is taken instead, which
+needs a logged-in `gh`. Vendor-updated tools (claude, codex, agy, uv) are not
+delayed.
 `~/.local/bin` comes first on PATH on every host. The claude and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.

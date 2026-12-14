@@ -81,13 +81,23 @@ nvim      neovim/neovim                  -      -       ^nvim-linux-({arch}|{goa
 starship  starship/starship              -      -       rust
 '
 
-# Attestations are checked with a logged-in gh (the GitHub API and Sigstore);
-# without one, downloads are installed unchecked, as before.
-can_attest=
+# A release file is installed only once it has been on GitHub for min_age days
+# (DOTFILES_RELEASE_MIN_AGE_DAYS, default 7; 0 turns the delay off): a
+# compromised release is usually found and pulled within days. It counts from
+# the file's upload, so a file replaced later starts over.
+min_age=${DOTFILES_RELEASE_MIN_AGE_DAYS:-7}
+case "$min_age" in
+  ''|*[!0-9]*) echo "  release binaries: DOTFILES_RELEASE_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
+esac
+
+# A logged-in gh (the GitHub API and Sigstore) checks attestations, and finds
+# the newest release past the delay when the latest is younger. Without one,
+# downloads are installed unchecked, and a release in its delay is waited out.
+has_gh=
 if command -v gh >/dev/null 2>&1 && gh auth token >/dev/null 2>&1; then
-  can_attest=1
+  has_gh=1
 else
-  echo "  release binaries: no logged-in gh, attestations are not checked"
+  echo "  release binaries: no logged-in gh, attestations are not checked and a release under $min_age days old is waited out"
 fi
 
 # A GitHub build attestation proves the archive was built by a workflow in the
@@ -97,7 +107,7 @@ fi
 # missing one fails too; for the others one is verified when found.
 verify_attestation () {
   local name=$1 repo=$2 required=$3 file=$4 digest out
-  [ -n "$can_attest" ] || return 0
+  [ -n "$has_gh" ] || return 0
   digest=$(sha256sum "$file" | awk '{ print $1 }') || return 1
   if ! out=$(gh api "repos/$repo/attestations/sha256:$digest" --jq '.attestations | length' 2>&1); then
     case "$out" in
@@ -158,32 +168,95 @@ install_nvim_tree () {
   done
 }
 
+# The asset for this architecture in release $3, and its age in whole days
+# since upload, from the page GitHub's release view loads (no API rate limit,
+# which every user behind a login node's address shares). Sets the caller's
+# asset and age; asset is empty when the release has none.
+release_asset () {
+  local repo=$1 spec=$2 tag=$3 page when
+  page=$(curl -fsSL "https://github.com/$repo/releases/expanded_assets/$tag" | tr -d '\n') || return 1
+  asset=$(pick_asset "$spec" "$(echo "$page" |
+    grep -oE "href=\"/$repo/releases/download/[^\"]*\"" | sed 's|.*/||; s|"$||')")
+  [ -n "$asset" ] || return 0
+  # Each file's link is followed by its upload time
+  when=$(echo "$page" | grep -oE "href=\"/$repo/releases/download/[^\"]*\"|datetime=\"[^\"]*\"" |
+    awk -v a="$asset" -F'"' '/^href=/ { n = split($2, p, "/"); hit = (p[n] == a); next } hit { print $2; exit }')
+  if [ -z "$when" ]; then
+    echo "  no upload time for $asset in $repo $tag"
+    return 1
+  fi
+  age=$(( ($(date +%s) - $(date -d "$when" +%s)) / 86400 ))
+}
+
+# The newest release published at least min_age days ago (no drafts or
+# prereleases). Lists releases, so it needs the API: a logged-in gh.
+older_release () {
+  local cutoff
+  cutoff=$(date -u -d "-$min_age days" +%Y-%m-%dT%H:%M:%SZ) || return 1
+  gh api "repos/$1/releases?per_page=30" \
+    --jq "[.[] | select(.draft | not) | select(.prerelease | not) | select(.published_at <= \"$cutoff\")][0].tag_name // empty"
+}
+
+# Whether version tag $1 sorts after $2
+newer () {
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]
+}
+
 # Called on the left of ||, where set -e does not apply: every step checks itself.
 install_tool () {
-  local name=$1 repo=$2 attest=$3 spec=$4 tag assets asset tmp exe
+  local name=$1 repo=$2 attest=$3 spec=$4 tag latest installed asset age tmp exe
   if [ -n "$DOTFILES_UPGRADE" ] && [ ! -e "$bin_dir/$name" ]; then
     return 0
   fi
-  # Latest release from the redirect of releases/latest, and its assets from the
-  # page GitHub's release view loads: neither counts against the API rate limit,
-  # which every user behind a login node's address shares.
-  tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") || return 1
-  tag=${tag##*/}
-  case "$tag" in ''|latest|releases) echo "  $name: no latest release found for $repo"; return 1 ;; esac
-  if [ -x "$bin_dir/$name" ] && [ "$(cat "$tag_dir/$name" 2>/dev/null)" = "$tag" ]; then
-    echo "  $name: $tag is the latest"
+  # The tag recorded at install; empty for a copy installed some other way
+  installed=
+  [ -x "$bin_dir/$name" ] && installed=$(cat "$tag_dir/$name" 2>/dev/null)
+  # Latest release from the redirect of releases/latest (no API rate limit)
+  latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") || return 1
+  latest=${latest##*/}
+  case "$latest" in ''|latest|releases) echo "  $name: no latest release found for $repo"; return 1 ;; esac
+  if [ -n "$installed" ] && [ "$installed" = "$latest" ]; then
+    echo "  $name: $latest is the latest"
     # A bindings download that failed after sk was installed is retried here
     if [ "$name" = sk ] && [ ! -f "$HOME/.skim/shell/key-bindings.bash" ]; then
-      skim_bindings "$tag" || return 1
+      skim_bindings "$latest" || return 1
     fi
     return 0
   fi
-  assets=$(curl -fsSL "https://github.com/$repo/releases/expanded_assets/$tag" |
-    grep -oE "href=\"/$repo/releases/download/[^\"]*\"" | sed 's|.*/||; s|"$||') || return 1
-  asset=$(pick_asset "$spec" "$assets")
+  tag=$latest
+  release_asset "$repo" "$spec" "$tag" || return 1
   if [ -z "$asset" ]; then
     echo "  $name: no $arch Linux tarball in $repo $tag"
     return 1
+  fi
+  if [ "$age" -lt "$min_age" ]; then
+    # Too new: the newest release past the delay instead, if that is an upgrade
+    if [ -z "$has_gh" ]; then
+      echo "  $name: $latest is $age days old, waiting until it is $min_age"
+      [ -x "$bin_dir/$name" ]
+      return
+    fi
+    tag=$(older_release "$repo") || return 1
+    if [ -z "$tag" ]; then
+      echo "  $name: $latest is $age days old and no release is $min_age days old"
+      [ -x "$bin_dir/$name" ]
+      return
+    fi
+    if [ -x "$bin_dir/$name" ] && { [ -z "$installed" ] || ! newer "$tag" "$installed"; }; then
+      echo "  $name: keeping ${installed:-the installed copy}, $latest is $age days old (waits $min_age)"
+      return 0
+    fi
+    release_asset "$repo" "$spec" "$tag" || return 1
+    if [ -z "$asset" ]; then
+      echo "  $name: no $arch Linux tarball in $repo $tag"
+      return 1
+    fi
+    if [ "$age" -lt "$min_age" ]; then
+      echo "  $name: $asset in $tag was uploaded $age days ago, waiting until it is $min_age"
+      [ -x "$bin_dir/$name" ]
+      return
+    fi
+    echo "  $name: $latest is too new, taking $tag"
   fi
   tmp=$(mktemp -d) || return 1
   # Copy next to the target and rename over it: a rename works while the old
