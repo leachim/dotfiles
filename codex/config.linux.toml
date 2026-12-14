@@ -5,8 +5,8 @@
 # untracked tail of the installed file, below a marker line. Re-run
 # codex/install.sh after editing this file.
 
-model = "gpt-6.2-sol"
-model_reasoning_effort = "high"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
 
 # Sandbox. Deliberately loose on Linux: commands read everything except the
 # credential paths denied in the profile below, and write $HOME, the workspace

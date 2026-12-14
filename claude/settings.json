@@ -71,7 +71,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus",
+  "model": "claude-opus-5-5",
   "skillOverrides": {
     "morning": "off",
     "skill-creator": "off",
