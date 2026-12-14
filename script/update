@@ -210,7 +210,8 @@ update_claude () {
   fi
 }
 
-# Codex: codex update, whichever way it was installed (codex/update.sh)
+# Codex: codex update for the standalone build, which replaces an npm, bun or
+# Homebrew codex first (codex/update.sh)
 update_codex () {
   info "codex update"
   run_installer "$DOTFILES_ROOT/codex/update.sh"

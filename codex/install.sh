@@ -4,17 +4,11 @@
 #
 # Backs up existing files/directories to $DOTFILES_BACKUP_DIR or ~/.codex/*.backup
 
-# Install codex if not present, with OpenAI's standalone installer, as Claude
-# Code's: releases under ~/.codex/packages/standalone, checked against their
-# SHA256 sums, linked into ~/.local/bin; codex/update.sh upgrades it. Non-
-# interactive, so it neither prompts nor starts codex. It edits a shell rc file
-# (here a symlink into this repo) only when ~/.local/bin is not on PATH or
-# another codex is on it, and command -v codex rules out the second.
-# --config-only (the codex wrapper, at each launch) and DOTFILES_LINK_ONLY (set
-# by script/link) skip this.
-if [ "$1" != --config-only ] && [ -z "$DOTFILES_LINK_ONLY" ] && ! command -v codex > /dev/null 2>&1; then
-    echo "  Installing Codex CLI..."
-    curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh
+# Install codex, or replace one that npm, bun or Homebrew installed, with
+# OpenAI's standalone build (codex/standalone.sh). --config-only (the codex
+# wrapper, at each launch) and DOTFILES_LINK_ONLY (set by script/link) skip this.
+if [ "$1" != --config-only ] && [ -z "$DOTFILES_LINK_ONLY" ]; then
+    sh "$(dirname "$0")/standalone.sh"
 fi
 
 CODEX_DIR="$HOME/.codex"

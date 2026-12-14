@@ -354,6 +354,10 @@ running server of another version, so an upgrade cuts off every open session.
 It warns when a newer release is out; upgrade by hand when no tmux server is
 running (`brew upgrade tmux` on macOS).
 
+`codex/install.sh` and `script/update` replace a codex that npm, bun or Homebrew
+installed with OpenAI's standalone build (`codex/standalone.sh`), which `codex
+update` then keeps current.
+
 Release binaries go into `~/.local/<arch>/bin` on a home shared across
 architectures (one where any `~/.local/<arch>/bin` exists) and into
 `~/.local/bin` otherwise; uv's installer follows the same rule. With a
