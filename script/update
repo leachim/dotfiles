@@ -408,47 +408,101 @@ check_tmux () {
 }
 check_tmux || true
 
-# Casks that update themselves (auto_updates) are not upgraded here. Warn about
-# one still behind its cask 3 days after that version reached the tap (the last
-# commit to its file, so a logged-in gh is needed): its own updater is off or
+# Neither the casks that update themselves (auto_updates) nor the apps listed
+# in macos/apps, installed without brew, are upgraded here. Warn about one
+# still behind 3 days after its latest version came out: its updater is off or
 # failing. The installed version is read from the app, as brew's record stays
-# at the version brew installed.
-check_self_updating_casks () {
-  local names token version tap path app dir plist short build age
+# at the version brew installed. Needs a logged-in gh, for the age of a cask
+# version (the last commit to its file in the tap) or of a GitHub release.
+apps_file=macos/apps
+
+# The Info.plist of an app bundle
+app_plist () {
+  local dir
+  for dir in /Applications "$HOME/Applications"; do
+    [ -f "$dir/$1/Contents/Info.plist" ] && echo "$dir/$1/Contents/Info.plist" && return
+  done
+  return 1
+}
+
+# The version of an app bundle or of an executable (its --version)
+app_version () {
+  local app=${1/#\~/$HOME} plist
+  case "$app" in
+    *.app)
+      plist=$(app_plist "$app") || return 1
+      /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null ;;
+    *)
+      [ -x "$app" ] || return 1
+      "$app" --version 2>/dev/null | grep -Eo '[0-9]+(\.[0-9]+)+' | head -1 ;;
+  esac
+}
+
+# Warn when $current is older than $latest, out for $age days
+warn_behind () {
+  local name=$1 current=${2#v} latest=${3#v} age=$4
+  [ -n "$current" ] && [ -n "$latest" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
+  [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || return 0
+  if [ "$age" -ge 3 ]; then
+    warn "$name: $current installed, $latest has been out for $age days and is not installed"
+  fi
+}
+
+check_casks_behind () {
+  local names token version tap path app plist short build age
   [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
   gh auth token >/dev/null 2>&1 || return 0
-  names=$(brew list --cask)
+  names=$({
+    brew list --cask
+    [ -f "$apps_file" ] && sed -n 's/^cask:\([^[:space:]]*\).*/\1/p' "$apps_file"
+  } | sort -u)
   [ -n "$names" ] || return 0
   while IFS=$'\t' read -r token version tap path app; do
-    plist=
-    for dir in /Applications "$HOME/Applications"; do
-      [ -f "$dir/$app/Contents/Info.plist" ] && plist="$dir/$app/Contents/Info.plist" && break
-    done
-    [ -n "$plist" ] || continue
+    plist=$(app_plist "$app") || continue
     short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null) || continue
     build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" 2>/dev/null)
     # A cask version can carry a build after a comma (2.1,345)
     case ",$version," in *",$short,"*|*",$build,"*) continue ;; esac
-    version=${version%%,*}
-    [ "$(printf '%s\n%s\n' "$short" "$version" | sort -V | tail -1)" = "$version" ] || continue
     age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
       --jq '(now - (.[0].commit.committer.date | fromdateiso8601)) / 86400 | floor') || continue
-    if [ "$age" -ge 3 ]; then
-      warn "$token: $short installed, $version has been out for $age days; its own updater has not installed it"
-    fi
+    warn_behind "$token" "$short" "${version%%,*}" "$age"
   done < <(brew info --json=v2 --cask $names | python3 -I -c '
-import json, os, sys
+import json, os, re, sys
+listed = {}
+if os.path.isfile(sys.argv[1]):
+    for line in open(sys.argv[1]):
+        m = re.match(r"cask:(\S+)\s+(.+?)\s*$", line)
+        if m:
+            listed[m[1]] = m[2]
 for c in json.load(sys.stdin)["casks"]:
-    if not c.get("auto_updates") or not c.get("ruby_source_path"):
+    if not c.get("ruby_source_path"):
         continue
-    apps = [a["app"] for a in c["artifacts"] if "app" in a]
-    if not apps:
-        continue
-    app = apps[0]
-    target = next((x["target"] for x in app if isinstance(x, dict) and "target" in x), app[0])
-    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), sep="\t")')
+    if c["token"] in listed:
+        target = listed[c["token"]]
+    else:
+        if not c.get("auto_updates"):
+            continue
+        apps = [a["app"] for a in c["artifacts"] if "app" in a]
+        if not apps:
+            continue
+        app = apps[0]
+        target = next((x["target"] for x in app if isinstance(x, dict) and "target" in x), app[0])
+    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), sep="\t")' "$apps_file")
 }
-check_self_updating_casks || true
+check_casks_behind || true
+
+check_releases_behind () {
+  local check app repo current latest age
+  [ -f "$apps_file" ] && gh auth token >/dev/null 2>&1 || return 0
+  while read -r check app; do
+    case "$check" in github:*) repo=${check#github:} ;; *) continue ;; esac
+    current=$(app_version "$app") || continue
+    read -r latest age < <(gh api "repos/$repo/releases/latest" \
+      --jq '"\(.tag_name | ltrimstr("v")) \((now - (.published_at | fromdateiso8601)) / 86400 | floor)"')
+    warn_behind "${repo#*/}" "$current" "$latest" "$age"
+  done < "$apps_file"
+}
+check_releases_behind || true
 
 echo ""
 warnings=$DOTFILES_WARNINGS
