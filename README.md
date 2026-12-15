@@ -383,8 +383,8 @@ such as Hammerspoon, Spokenly, Vorssaint, Firefox, Signal, Zotero). `script/upda
 warns as soon as one of these is behind its cask, and when `gh` is not logged
 in.
 
-`macos/apps` lists the apps on the Mac whose updates are checked, with how the
-latest version of each is found: a cask (`cask:<token>`), a GitHub release
+`macos/apps` lists the apps on the Mac that brew does not install, grouped by
+how they were installed, with how the latest version of each is found: a cask (`cask:<token>`), a GitHub release
 (`github:<owner>/<repo>`) or the App Store (`appstore`), or `-` for one only
 recorded. `script/update` warns as soon as a newer version of a checked one is
 out. With the Brewfile it records what is on the Mac: `script/update` also warns

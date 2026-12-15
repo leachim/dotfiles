@@ -1,6 +1,6 @@
-# Apps on this Mac whose updates script/update checks, besides the casks in the
-# Brewfile that update themselves, which it checks anyway.
-# script/update warns as soon as a newer version of a checked one is out.
+# Apps on this Mac that brew does not install, grouped by how they were
+# installed: with the Brewfile, the record of what is on the Mac. script/update
+# warns as soon as a newer version of a checked one is out.
 #
 # One app per line: how its latest version is found, then the app.
 #   cask:<token>          the Homebrew cask's version (its age: the last commit
@@ -12,11 +12,59 @@
 # (~ allowed) whose --version prints its version. An app not on this machine is
 # skipped.
 
+# Installed directly, from the vendor's download
 cask:tailscale-app          Tailscale.app
 cask:nordvpn                NordVPN.app
-github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
 cask:zoom                   zoom.us.app
 cask:google-chrome          Google Chrome.app
 cask:google-drive           Google Drive.app
 cask:spotify                Spotify.app
+-                           Affinity Designer 2.app
+-                           BetterMouse.app
+-                           ChatGPT.app
+-                           Claude.app
+-                           Control D Utility App.app
+-                           Discord.app
+-                           Docker.app
+-                           FileZilla.app
+-                           VLC.app
+-                           thePadToo.app
+# Installed by the Control D app
+github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
+
+# Installed and updated by the vendor's own installer (Microsoft AutoUpdate,
+# Adobe)
+-                           Adobe Acrobat DC/Adobe Acrobat.app
+-                           Microsoft Excel.app
+-                           Microsoft OneNote.app
+-                           Microsoft Outlook.app
+-                           Microsoft PowerPoint.app
+-                           Microsoft Teams.app
+-                           Microsoft Word.app
+-                           OneDrive.app
+
+# Installed from the App Store
 appstore                    reMarkable.app
+-                           AllMyBatteries.app
+-                           Anybox.app
+-                           AusweisApp.app
+-                           Bitwarden.app
+-                           Duplicate Tabs Remover.app
+-                           Hush.app
+-                           Jomo.app
+-                           Kagi for Safari.app
+-                           Keyword Search.app
+-                           Noir.app
+-                           PDFgear.app
+-                           PastePal.app
+-                           RedirectWeb.app
+-                           Shadowrocket.app
+-                           SingleFile.app
+-                           Slack.app
+-                           SocialFocus.app
+-                           StopTheMadness Pro.app
+-                           Tabs Saver for Safari.app
+-                           WhatsApp.app
+-                           Wipr.app
+-                           WireGuard.app
+-                           uBlock Origin Lite.app
