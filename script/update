@@ -409,9 +409,10 @@ check_tmux () {
 check_tmux || true
 
 # Neither the casks that update themselves (auto_updates) nor the apps listed
-# in macos/apps, installed without brew, are upgraded here. Warn about one
-# still behind 3 days after its latest version came out: its updater is off or
-# failing. The installed version is read from the app, as brew's record stays
+# in macos/apps, installed without brew, are upgraded here. Warn about a cask
+# still behind 3 days after its latest version came out (its updater is off or
+# failing), and about an app in macos/apps as soon as one is out. The installed
+# version is read from the app, as brew's record stays
 # at the version brew installed. Needs a logged-in gh, for the age of a cask
 # version (the last commit to its file in the tap) or of a GitHub release.
 apps_file=macos/apps
@@ -438,18 +439,18 @@ app_version () {
   esac
 }
 
-# Warn when $current is older than $latest, out for $age days
+# Warn when $current is older than $latest, out for $age days, at least $wait
 warn_behind () {
-  local name=$1 current=${2#v} latest=${3#v} age=$4
+  local name=$1 current=${2#v} latest=${3#v} age=$4 wait=$5
   [ -n "$current" ] && [ -n "$latest" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
   [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || return 0
-  if [ "$age" -ge 3 ]; then
-    warn "$name: $current installed, $latest has been out for $age days and is not installed"
+  if [ "$age" -ge "$wait" ]; then
+    warn "$name: $current installed, $latest is out (for $age days)"
   fi
 }
 
 check_casks_behind () {
-  local names token version tap path app plist short build age
+  local names token version tap path app wait plist short build age
   [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
   gh auth token >/dev/null 2>&1 || return 0
   names=$({
@@ -457,7 +458,7 @@ check_casks_behind () {
     [ -f "$apps_file" ] && sed -n 's/^cask:\([^[:space:]]*\).*/\1/p' "$apps_file"
   } | sort -u)
   [ -n "$names" ] || return 0
-  while IFS=$'\t' read -r token version tap path app; do
+  while IFS=$'\t' read -r token version tap path app wait; do
     plist=$(app_plist "$app") || continue
     short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null) || continue
     build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" 2>/dev/null)
@@ -465,7 +466,7 @@ check_casks_behind () {
     case ",$version," in *",$short,"*|*",$build,"*) continue ;; esac
     age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
       --jq '(now - (.[0].commit.committer.date | fromdateiso8601)) / 86400 | floor') || continue
-    warn_behind "$token" "$short" "${version%%,*}" "$age"
+    warn_behind "$token" "$short" "${version%%,*}" "$age" "$wait"
   done < <(brew info --json=v2 --cask $names | python3 -I -c '
 import json, os, re, sys
 listed = {}
@@ -478,8 +479,9 @@ for c in json.load(sys.stdin)["casks"]:
     if not c.get("ruby_source_path"):
         continue
     if c["token"] in listed:
-        target = listed[c["token"]]
+        target, wait = listed[c["token"]], 0
     else:
+        wait = 3
         if not c.get("auto_updates"):
             continue
         apps = [a["app"] for a in c["artifacts"] if "app" in a]
@@ -487,7 +489,7 @@ for c in json.load(sys.stdin)["casks"]:
             continue
         app = apps[0]
         target = next((x["target"] for x in app if isinstance(x, dict) and "target" in x), app[0])
-    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), sep="\t")' "$apps_file")
+    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), wait, sep="\t")' "$apps_file")
 }
 check_casks_behind || true
 
@@ -499,7 +501,7 @@ check_releases_behind () {
     current=$(app_version "$app") || continue
     read -r latest age < <(gh api "repos/$repo/releases/latest" \
       --jq '"\(.tag_name | ltrimstr("v")) \((now - (.published_at | fromdateiso8601)) / 86400 | floor)"')
-    warn_behind "${repo#*/}" "$current" "$latest" "$age"
+    warn_behind "${repo#*/}" "$current" "$latest" "$age" 0
   done < "$apps_file"
 }
 check_releases_behind || true

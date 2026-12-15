@@ -1,6 +1,5 @@
 # Apps on this Mac that brew does not manage (those are in the Brewfile).
-# script/update warns when a checked one is still behind 3 days after its
-# latest version came out.
+# script/update warns as soon as a newer version of a checked one is out.
 #
 # One app per line: how its latest version is found, then the app.
 #   cask:<token>          the Homebrew cask's version (its age: the last commit

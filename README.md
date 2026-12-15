@@ -386,7 +386,7 @@ reached the tap, and when `gh` is not logged in.
 `macos/apps` lists the apps on the Mac that brew does not manage, with how the
 latest version of each is found: a cask (`cask:<token>`) or a GitHub release
 (`github:<owner>/<repo>`), or `-` for one only recorded. `script/update` warns
-about a checked one in the same way.
+as soon as a newer version of a checked one is out.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
