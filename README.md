@@ -379,7 +379,9 @@ one stays on the installed version; formulae that use it wait with it. `brew
 upgrade <name>` by hand skips the wait. Everything else is updated as soon as a
 new version is out: casks, vendor-updated tools (claude, codex, agy, opencode,
 pixi, uv), plugins, and the apps that update themselves (`auto_updates` casks
-such as Hammerspoon, Spokenly, Vorssaint, Firefox, Signal, Zotero).
+such as Hammerspoon, Spokenly, Vorssaint, Firefox, Signal, Zotero). `script/update`
+warns when one of these is still behind its cask 3 days after that version
+reached the tap, and when `gh` is not logged in.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
