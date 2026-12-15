@@ -26,10 +26,8 @@
 # nest, so agy's own terminal sandbox cannot run in there: settings.macos.json
 # keeps agy out of auto mode, which would turn it on. `install.sh --update`
 # replaces the binary when a new release is out; agy cannot update itself from
-# inside the sandbox.
-#
-# The SHA-512 of the release installed is kept in .agy-release next to the
-# binary, so an update downloads only a release that differs from it.
+# inside the sandbox. It downloads only when the release's version differs from
+# the one `agy --version` prints.
 #
 # Backs up existing files to $DOTFILES_BACKUP_DIR or ~/.gemini/*.backup
 
@@ -67,8 +65,8 @@ install_agy () {
         echo "  agy: release manifest has no url or sha512" >&2
         return 1
     fi
-    stamp="$(dirname "$AGY_BIN")/.agy-release"
-    if [ -x "$AGY_BIN" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$sha512" ]; then
+    if [ -n "$version" ] && [ -x "$AGY_BIN" ] &&
+       [ "$("$AGY_BIN" --version 2>/dev/null)" = "$version" ]; then
         echo "  agy $version is up to date"
         return 0
     fi
@@ -90,8 +88,7 @@ install_agy () {
         *.tar.gz*) tar -xzf "$stage/payload" -C "$stage" antigravity && mv "$stage/antigravity" "$stage/agy" ;;
         *)         mv "$stage/payload" "$stage/agy" ;;
     esac || { rm -rf "$stage"; echo "  agy: cannot unpack the release" >&2; return 1; }
-    mkdir -p "$(dirname "$AGY_BIN")" && cp "$stage/agy" "$AGY_BIN" && chmod +x "$AGY_BIN" &&
-        printf '%s\n' "$sha512" > "$stamp"
+    mkdir -p "$(dirname "$AGY_BIN")" && cp "$stage/agy" "$AGY_BIN" && chmod +x "$AGY_BIN"
     status=$?
     rm -rf "$stage"
     return $status
