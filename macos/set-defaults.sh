@@ -175,6 +175,18 @@ defaults write com.apple.SoftwareUpdate CriticalUpdateInstall -int 1
 defaults write com.apple.commerce AutoUpdate -bool true
 
 ###############################################################################
+# Self-updating apps                                                          #
+###############################################################################
+
+# Hammerspoon, Spokenly and Vorssaint check for updates themselves and install
+# them right away; script/update does not upgrade them
+defaults write org.hammerspoon.Hammerspoon SUEnableAutomaticChecks -bool true
+defaults write org.hammerspoon.Hammerspoon SUAutomaticallyUpdate -bool true
+defaults write app.spokenly SUEnableAutomaticChecks -bool true
+defaults write app.spokenly SUAutomaticallyUpdate -bool true
+defaults write com.vorssaint.utils autoCheckUpdates -bool true
+
+###############################################################################
 # Google Chrome                                                               #
 ###############################################################################
 

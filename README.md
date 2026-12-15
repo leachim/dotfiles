@@ -347,6 +347,7 @@ upgrades everything here except the rows marked by hand.
 | Vim, tmux and zsh plugins | vim-plug, TPM, oh-my-zsh | same | `vim/`, `tmux/`, `zsh/` |
 | tmux | Brewfile, upgraded by hand | by hand | -- |
 | mmseqs, foldseek | -- | by hand: a new version can change results | -- |
+| Hammerspoon, Spokenly, Vorssaint | Brewfile, then their own updaters, without delay | -- | `homebrew/Brewfile.symlink`, `macos/set-defaults.sh` |
 | Other CLI tools and apps (ffmpeg, awscli, casks...) | Brewfile | system packages | `homebrew/Brewfile.symlink` |
 
 `script/update` never upgrades tmux, on any host: a new client cannot talk to a
@@ -376,7 +377,7 @@ in the tap's repository, looked up with a logged-in `gh`; without one nothing is
 upgraded). Older versions are not available from Homebrew, so a held one stays
 on the installed version; formulae that use it wait with it. `brew upgrade
 <name>` by hand skips the wait. Vendor-updated tools (claude, codex, agy, uv)
-are not delayed.
+and self-updating apps (Hammerspoon, Spokenly, Vorssaint) are not delayed.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
