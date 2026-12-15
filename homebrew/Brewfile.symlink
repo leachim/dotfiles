@@ -2,6 +2,7 @@
 brew 'awscli'
 brew 'bash'
 brew 'btop'
+brew 'oven-sh/bun/bun' if OS.mac?
 # cliclick is needed for close notification shortcut on mac
 brew 'cliclick'
 brew 'cmake'
