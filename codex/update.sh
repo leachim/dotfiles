@@ -24,5 +24,16 @@ if ! before=$(codex --version 2>/dev/null); then
     exit 0
 fi
 echo "  codex: $before ($(command -v codex))"
+# codex update reinstalls even the version it has, so it runs only when the
+# latest stable release (where GitHub's latest-release link leads) is another
+latest=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/openai/codex/releases/latest 2>/dev/null) || latest=
+latest=${latest##*/rust-v}
+case "$latest" in
+    [0-9]*)
+        if [ "${before##* }" = "$latest" ]; then
+            echo "  codex: up to date"
+            exit 0
+        fi ;;
+esac
 CODEX_NON_INTERACTIVE=1 codex update < /dev/null
 echo "  codex: $(codex --version 2>/dev/null || echo unknown)"
