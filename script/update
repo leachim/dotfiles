@@ -497,7 +497,7 @@ check_casks_behind || true
 # The github: and appstore entries of macos/apps
 check_listed_behind () {
   local check app name current latest age plist id
-  [ -f "$apps_file" ] || return 0
+  [ "$(uname -s)" = Darwin ] && [ -f "$apps_file" ] || return 0
   while read -r check app; do
     case "$check" in github:*|appstore) ;; *) continue ;; esac
     current=$(app_version "$app") || continue
