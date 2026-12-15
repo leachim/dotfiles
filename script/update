@@ -352,6 +352,20 @@ update_chrome_headless_shell () {
   fi
 }
 
+# Warnings are shown where they come up and again at the end of the run
+warnings=()
+note () {
+  warn "$1"
+  warnings+=("$1")
+}
+
+# Without a logged-in gh, formulae are not upgraded, release archives are
+# installed without checking their attestations, and self-updating casks are
+# not checked
+if ! command -v gh >/dev/null 2>&1 || ! gh auth token >/dev/null 2>&1; then
+  note "gh is not logged in: no Homebrew formula upgraded, release attestations not checked, self-updating casks not checked (gh auth login)"
+fi
+
 step "symlinks" script/link
 
 # Sourced here, not in a step, so that rustup and cargo find it
@@ -387,7 +401,7 @@ check_tmux () {
   case "$latest" in ''|latest|releases) return 0 ;; esac
   if [ -n "$current" ] && [ "$current" != "$latest" ] &&
      [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ]; then
-    warn "tmux $latest is out, $(command -v tmux) is $current: not upgraded automatically; when no tmux server is running, upgrade it by hand$(command -v brew >/dev/null 2>&1 && echo " (brew upgrade tmux)")"
+    note "tmux $latest is out, $(command -v tmux) is $current: not upgraded automatically; when no tmux server is running, upgrade it by hand$(command -v brew >/dev/null 2>&1 && echo " (brew upgrade tmux)")"
   else
     success "tmux $current is up to date"
   fi
@@ -420,7 +434,7 @@ check_self_updating_casks () {
     age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
       --jq '(now - (.[0].commit.committer.date | fromdateiso8601)) / 86400 | floor') || continue
     if [ "$age" -ge 3 ]; then
-      warn "$token: $short installed, $version has been out for $age days; its own updater has not installed it"
+      note "$token: $short installed, $version has been out for $age days; its own updater has not installed it"
     fi
   done < <(brew info --json=v2 --cask $names | python3 -I -c '
 import json, os, sys
@@ -436,14 +450,10 @@ for c in json.load(sys.stdin)["casks"]:
 }
 check_self_updating_casks || true
 
-# Without a logged-in gh, formulae are not upgraded, release archives are
-# installed without checking their attestations, and self-updating casks are
-# not checked
-if ! command -v gh >/dev/null 2>&1 || ! gh auth token >/dev/null 2>&1; then
-  warn "gh is not logged in: no Homebrew formula upgraded, release attestations not checked, self-updating casks not checked (gh auth login)"
-fi
-
 echo ""
+for w in ${warnings[@]+"${warnings[@]}"}; do
+  warn "$w"
+done
 if [ ${#failed[@]} -gt 0 ]; then
   fail "failed: ${failed[*]}"
 fi
