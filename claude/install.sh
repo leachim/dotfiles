@@ -4,6 +4,13 @@
 #
 # Backs up existing files/directories to $DOTFILES_BACKUP_DIR or ~/.claude/*.backup
 
+# Printed, and kept in $DOTFILES_WARNINGS when set, for script/update to repeat
+# at the end of its run
+warning () {
+    echo "  WARNING: $1"
+    [ -z "$DOTFILES_WARNINGS" ] || printf '%s\n' "$1" >> "$DOTFILES_WARNINGS"
+}
+
 # Install claude binary if not present. DOTFILES_LINK_ONLY (set by script/link)
 # skips this and only links config.
 if [ -z "$DOTFILES_LINK_ONLY" ] && ! command -v claude > /dev/null 2>&1; then
@@ -41,7 +48,7 @@ ACCOUNT_KEYS='["model","effortLevel","modelSettings","theme","enabledPlugins","p
 merge_settings () {
     local shared=$1 seed=$2 dst=$3 cur tmp drift extra
     if ! command -v jq > /dev/null 2>&1; then
-        echo "  WARNING: jq not found; $dst left as is"
+        warning "jq not found; $dst left as is"
         return
     fi
     if [ -L "$dst" ]; then
@@ -144,19 +151,19 @@ if [ "$(uname -s)" = Darwin ]; then
         echo "  Installing $gitcfg_src -> $gitcfg_dst (sudo)"
         show_install_diff "$gitcfg_src" "$gitcfg_dst"
         { sudo mkdir -p "$(dirname "$gitcfg_dst")" && sudo cp "$gitcfg_src" "$gitcfg_dst"; } ||
-            echo "  WARNING: could not install $gitcfg_dst; git fails inside the sandbox"
+            warning "could not install $gitcfg_dst; git fails inside the sandbox"
     fi
 
     managed_src="$DOTFILES_CLAUDE/managed-settings.macos.json"
     managed_dst="/Library/Application Support/ClaudeCode/managed-settings.json"
     if ! /usr/bin/plutil -convert xml1 -o /dev/null "$managed_src" 2>/dev/null; then
-        echo "  WARNING: $managed_src does not parse; managed settings not installed"
+        warning "$managed_src does not parse; managed settings not installed"
     elif ! cmp -s "$managed_src" "$managed_dst"; then
         echo "  Installing $managed_src -> $managed_dst (sudo)"
         show_install_diff "$managed_src" "$managed_dst"
         { sudo mkdir -p "$(dirname "$managed_dst")" &&
           { [ ! -e "$managed_dst" ] || [ -e "$managed_dst.backup" ] || sudo cp "$managed_dst" "$managed_dst.backup"; } &&
           sudo cp "$managed_src" "$managed_dst"; } ||
-            echo "  WARNING: could not install $managed_dst; Claude Code is not sandboxed"
+            warning "could not install $managed_dst; Claude Code is not sandboxed"
     fi
 fi

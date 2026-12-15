@@ -4,6 +4,13 @@
 #
 # Backs up existing files/directories to $DOTFILES_BACKUP_DIR or ~/.codex/*.backup
 
+# Printed, and kept in $DOTFILES_WARNINGS when set, for script/update to repeat
+# at the end of its run
+warning () {
+    echo "  WARNING: $1"
+    [ -z "$DOTFILES_WARNINGS" ] || printf '%s\n' "$1" >> "$DOTFILES_WARNINGS"
+}
+
 # Install codex, or replace one that npm, bun or Homebrew installed, with
 # OpenAI's standalone build (codex/standalone.sh). --config-only (the codex
 # wrapper, at each launch) and DOTFILES_LINK_ONLY (set by script/link) skip this.
@@ -138,7 +145,7 @@ if [ "$(uname -s)" = Darwin ]; then
         echo "  Installing $gitcfg_src -> $gitcfg_dst (sudo)"
         show_install_diff "$gitcfg_src" "$gitcfg_dst"
         { sudo mkdir -p /etc/codex && sudo cp "$gitcfg_src" "$gitcfg_dst"; } ||
-            echo "  WARNING: could not install $gitcfg_dst; git fails inside the sandbox"
+            warning "could not install $gitcfg_dst; git fails inside the sandbox"
     fi
 
     req_src="$DOTFILES_CODEX/requirements.macos.toml"
@@ -156,7 +163,7 @@ if [ "$(uname -s)" = Darwin ]; then
                 exit 1
             fi
         else
-            echo "  WARNING: could not install $req_dst; codex may run unsandboxed"
+            warning "could not install $req_dst; codex may run unsandboxed"
         fi
     fi
 fi

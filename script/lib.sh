@@ -11,7 +11,12 @@ info ()    { printf "\r  [ \033[00;34m..\033[0m ] %s\n" "$1"; }
 user ()    { printf "\r  [ \033[0;33m??\033[0m ] %s\n" "$1"; }
 success () { printf "\r\033[2K  [ \033[00;32mOK\033[0m ] %s\n" "$1"; }
 skip ()    { printf "\r\033[2K  [ \033[00;33m--\033[0m ] %s\n" "$1"; }
-warn ()    { printf "\r\033[2K  [ \033[0;33m!!\033[0m ] %s\n" "$1"; }
+# A warning is also kept in $DOTFILES_WARNINGS, when set, for script/update to
+# repeat at the end of its run
+warn ()    {
+  printf "\r\033[2K  [ \033[0;33m!!\033[0m ] %s\n" "$1"
+  [ -z "$DOTFILES_WARNINGS" ] || printf '%s\n' "$1" >> "$DOTFILES_WARNINGS"
+}
 fail ()    { printf "\r\033[2K  [\033[0;31mFAIL\033[0m] %s\n\n" "$1"; exit 1; }
 
 # Link src to dst. Anything already at dst that is not that link is moved to

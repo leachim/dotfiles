@@ -53,7 +53,9 @@ fi
 if [ "$bin_dir" != "$HOME/.local/bin" ]; then
   case ":$PATH:" in
     *":$bin_dir:"*) ;;
-    *) echo "  release binaries: warning: $bin_dir is not on PATH; add it in this host's hosts/hostnames/ file (as clariden.sh does)" ;;
+    *) msg="release binaries: $bin_dir is not on PATH; add it in this host's hosts/hostnames/ file (as clariden.sh does)"
+       echo "  $msg"
+       [ -z "$DOTFILES_WARNINGS" ] || printf '%s\n' "$msg" >> "$DOTFILES_WARNINGS" ;;
   esac
 fi
 # nvim finds its runtime and parsers relative to its binary, under this prefix
