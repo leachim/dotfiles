@@ -426,7 +426,7 @@ check_brewfile () {
   out=$(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file="$DOTFILES_ROOT/homebrew/Brewfile.symlink" 2>&1) ||
     case "$out" in
       *"Would uninstall"*) ;;
-      *) warn "brew bundle cleanup failed, installed packages not compared with the Brewfile"; return 0 ;;
+      *) warn "brew bundle cleanup failed, installed packages not compared with the Brewfile: $(grep -m1 -i error <<< "$out" || tail -1 <<< "$out")"; return 0 ;;
     esac
   requested=" $(brew list --formula --installed-on-request | tr '\n' ' ') "
   kind=
