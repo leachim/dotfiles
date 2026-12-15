@@ -366,13 +366,13 @@ logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
 zoxide, jq; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
-for 3 days (`DOTFILES_MIN_AGE_HOURS`, 72 by default, 0 to skip the wait, or
+for 24 hours (`DOTFILES_MIN_AGE_HOURS`, 0 to skip the wait, or
 `release/install.sh --now <tool>` for one run): while the latest is younger,
 the newest of its last 10 releases past the wait is taken instead (found in
 the project's release feed, so no `gh` is needed).
 
 Homebrew formulae wait as long: `script/update` upgrades a formula only once
-its current version has been in its tap for 3 days (the last commit to its
+its current version has been in its tap for 24 hours (the last commit to its
 file in the tap's repository, looked up with a logged-in `gh`; without one no
 formula is upgraded). Older versions are not available from Homebrew, so a held
 one stays on the installed version; formulae that use it wait with it. `brew
