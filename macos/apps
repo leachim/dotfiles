@@ -1,10 +1,12 @@
-# Apps on this Mac that brew does not manage (those are in the Brewfile).
+# Apps on this Mac whose updates script/update checks. Those brew installed are
+# also in the Brewfile; listing one here makes the warning come at once.
 # script/update warns as soon as a newer version of a checked one is out.
 #
 # One app per line: how its latest version is found, then the app.
 #   cask:<token>          the Homebrew cask's version (its age: the last commit
 #                         to the cask's file)
 #   github:<owner>/<repo> the repository's latest release
+#   appstore              the App Store version (for an app from the App Store)
 #   -                     not checked, recorded only
 # The app is a bundle in /Applications or ~/Applications, or an executable
 # (~ allowed) whose --version prints its version. An app not on this machine is
@@ -13,3 +15,9 @@
 cask:tailscale-app          Tailscale.app
 cask:nordvpn                NordVPN.app
 github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
+cask:zoom                   zoom.us.app
+cask:google-chrome          Google Chrome.app
+cask:ghostty                Ghostty.app
+cask:google-drive           Google Drive.app
+cask:spotify                Spotify.app
+appstore                    reMarkable.app
