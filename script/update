@@ -67,6 +67,7 @@ for c in d["casks"]:
       [ "$kind" = cask ] || case "$pinned" in *" $name "*) continue ;; esac
       hold=
       if [ "$kind" = cask ] && [[ "$casks_kept" == *" $name "* ]]; then
+        echo "  $name: kept, not upgraded here (casks_kept)"
         hold=1
       elif [ "$name" = tmux ]; then
         echo "  tmux: not upgraded here, see the tmux check at the end"
@@ -413,10 +414,11 @@ check_tmux || true
 
 # Neither the casks that update themselves (auto_updates) nor the apps listed
 # in macos/apps, installed without brew, are upgraded here. Warn about one as
-# soon as a newer version is out than the one installed. The installed version is read from the app, as brew's record stays
-# at the version brew installed. Needs a logged-in gh, for the age of a cask
-# version (the last commit to its file in the tap) or of a GitHub release.
-# An App Store version comes from Apple's public lookup.
+# soon as a newer version is out than the one installed. The installed version
+# is read from the app, as brew's record stays at the version brew installed.
+# Needs a logged-in gh, for the age of a cask version (the last commit to its
+# file in the tap) or of a GitHub release. An App Store version comes from
+# Apple's public lookup.
 apps_file=macos/apps
 
 # The Info.plist of an app bundle
@@ -441,23 +443,37 @@ app_version () {
   esac
 }
 
-# Warn when $current is older than $latest, out for $age days
+# Warn when $current is older than $latest, out for $age days. A version that
+# is not a number (a cask at :latest) is not compared.
 warn_behind () {
   local name=$1 current=${2#v} latest=${3#v} age=$4
-  [ -n "$current" ] && [ -n "$latest" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
+  [ -n "$current" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
+  case "$latest" in [0-9]*) ;; *) return 0 ;; esac
   [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || return 0
   warn "$name: $current installed, $latest is out (for $age days)"
 }
 
 check_casks_behind () {
-  local names token version tap path app plist short build age
+  local names token version tap path app plist short build age json
   [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
   gh auth token >/dev/null 2>&1 || return 0
-  names=$({
-    brew list --cask
-    [ -f "$apps_file" ] && sed -n 's/^cask:\([^[:space:]]*\).*/\1/p' "$apps_file"
-  } | sort -u)
+  names=$(brew list --cask)
+  # One unknown cask would fail the brew info of them all
+  if [ -f "$apps_file" ]; then
+    for token in $(sed -n 's/^cask:\([^[:space:]]\{1,\}\)[[:space:]].*/\1/p' "$apps_file"); do
+      if brew info --cask "$token" >/dev/null 2>&1; then
+        names+=$'\n'$token
+      else
+        warn "$apps_file: there is no cask $token"
+      fi
+    done
+  fi
+  names=$(sort -u <<< "$names")
   [ -n "$names" ] || return 0
+  if ! json=$(brew info --json=v2 --cask $names 2>/dev/null); then
+    warn "brew info failed, casks not checked for updates"
+    return 0
+  fi
   while IFS=$'\t' read -r token version tap path app; do
     plist=$(app_plist "$app") || continue
     short=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" 2>/dev/null) || continue
@@ -467,7 +483,7 @@ check_casks_behind () {
     age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
       --jq '(now - (.[0].commit.committer.date | fromdateiso8601)) / 86400 | floor') || continue
     warn_behind "$token" "$short" "${version%%,*}" "$age"
-  done < <(brew info --json=v2 --cask $names | python3 -I -c '
+  done < <(python3 -I -c '
 import json, os, re, sys
 listed = {}
 if os.path.isfile(sys.argv[1]):
@@ -488,17 +504,29 @@ for c in json.load(sys.stdin)["casks"]:
             continue
         app = apps[0]
         target = next((x["target"] for x in app if isinstance(x, dict) and "target" in x), app[0])
-    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), sep="\t")' "$apps_file")
+    print(c["token"], c["version"], c["tap"], c["ruby_source_path"], os.path.basename(target), sep="\t")' "$apps_file" <<< "$json")
 }
 check_casks_behind || true
 
-# The github: and appstore entries of macos/apps
+# The github: and appstore entries of macos/apps, and a line not understood.
+# The file is read on fd 3, so a command in the loop cannot read its lines.
 check_listed_behind () {
   local check app name current latest age plist id
   [ "$(uname -s)" = Darwin ] && [ -f "$apps_file" ] || return 0
-  while read -r check app; do
+  while read -r check app <&3; do
+    case "$check" in
+      ''|\#*) continue ;;
+      cask:?*|github:?*/?*|appstore|-) ;;
+      *) warn "$apps_file: $check is not a way to find a version"; continue ;;
+    esac
+    if [ -z "$app" ]; then
+      warn "$apps_file: no app after $check"
+      continue
+    fi
     case "$check" in github:*|appstore) ;; *) continue ;; esac
-    current=$(app_version "$app") || continue
+    current=$(app_version "$app" </dev/null) || continue
+    name=${app##*/}
+    name=${name%.app}
     latest= age=
     case "$check" in
       github:*)
@@ -508,14 +536,22 @@ check_listed_behind () {
       appstore)
         plist=$(app_plist "$app") || continue
         id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist" 2>/dev/null) || continue
-        read -r latest age < <(curl -fsS "https://itunes.apple.com/lookup?bundleId=$id" | python3 -I -c '
+        read -r latest age < <(curl -fsS --connect-timeout 10 --max-time 30 \
+          "https://itunes.apple.com/lookup?bundleId=$id" | python3 -I -c '
 import datetime, json, sys
-r = json.load(sys.stdin)["results"][0]
-released = datetime.datetime.fromisoformat(r["currentVersionReleaseDate"].replace("Z", "+00:00"))
+try:
+    r = json.load(sys.stdin)["results"][0]
+    released = datetime.datetime.fromisoformat(r["currentVersionReleaseDate"].replace("Z", "+00:00"))
+except (ValueError, KeyError, IndexError):
+    sys.exit()
 print(r["version"], (datetime.datetime.now(datetime.timezone.utc) - released).days)') ;;
     esac
-    name=${app##*/}; warn_behind "${name%.app}" "$current" "$latest" "$age"
-  done < "$apps_file"
+    if [ -z "$latest" ]; then
+      warn "$name: the latest version was not found ($check)"
+      continue
+    fi
+    warn_behind "$name" "$current" "$latest" "$age"
+  done 3< "$apps_file"
 }
 check_listed_behind || true
 
