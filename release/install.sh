@@ -93,8 +93,8 @@ epoch () {
 }
 
 # A release file is installed only once it has been on GitHub for min_age hours
-# (DOTFILES_MIN_AGE_HOURS, default 24, as for Homebrew formulae in
-# script/update; 0 turns the delay off), so a compromised release that is found
+# (DOTFILES_MIN_AGE_HOURS, default 24, which also sets the wait for Homebrew
+# formulae in script/update; 0 turns the delay off), so a compromised release that is found
 # and pulled quickly never arrives. It counts from the file's upload, so a file
 # replaced later starts over.
 min_age=${DOTFILES_MIN_AGE_HOURS:-24}

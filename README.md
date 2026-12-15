@@ -371,8 +371,8 @@ for 24 hours (`DOTFILES_MIN_AGE_HOURS`, 0 to skip the wait, or
 the newest of its last 10 releases past the wait is taken instead (found in
 the project's release feed, so no `gh` is needed).
 
-Homebrew formulae wait as long: `script/update` upgrades a formula only once
-its current version has been in its tap for 24 hours (the last commit to its
+Homebrew formulae wait 12 hours: `script/update` upgrades a formula only once
+its current version has been in its tap that long (the last commit to its
 file in the tap's repository, looked up with a logged-in `gh`; without one no
 formula is upgraded). Older versions are not available from Homebrew, so a held
 one stays on the installed version; formulae that use it wait with it. `brew
