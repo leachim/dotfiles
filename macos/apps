@@ -1,5 +1,5 @@
-# Apps on this Mac whose updates script/update checks. Those brew installed are
-# also in the Brewfile; listing one here makes the warning come at once.
+# Apps on this Mac whose updates script/update checks, besides the casks in the
+# Brewfile that update themselves, which it checks anyway.
 # script/update warns as soon as a newer version of a checked one is out.
 #
 # One app per line: how its latest version is found, then the app.
@@ -17,7 +17,6 @@ cask:nordvpn                NordVPN.app
 github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
 cask:zoom                   zoom.us.app
 cask:google-chrome          Google Chrome.app
-cask:ghostty                Ghostty.app
 cask:google-drive           Google Drive.app
 cask:spotify                Spotify.app
 appstore                    reMarkable.app

@@ -366,13 +366,13 @@ logged-in `gh`, a release archive is installed only if its GitHub build
 attestation verifies, for the tools whose projects publish them (gh, rg, fd,
 zoxide, jq; the `attest` column in `release/install.sh`); the others are trusted
 over HTTPS alone. A release file is installed only once it has been on GitHub
-for 12 hours (`DOTFILES_MIN_AGE_HOURS`, 0 to skip the wait, or
+for 3 days (`DOTFILES_MIN_AGE_HOURS`, 72 by default, 0 to skip the wait, or
 `release/install.sh --now <tool>` for one run): while the latest is younger,
 the newest of its last 10 releases past the wait is taken instead (found in
 the project's release feed, so no `gh` is needed).
 
 Homebrew formulae wait as long: `script/update` upgrades a formula only once
-its current version has been in its tap for 12 hours (the last commit to its
+its current version has been in its tap for 3 days (the last commit to its
 file in the tap's repository, looked up with a logged-in `gh`; without one no
 formula is upgraded). Older versions are not available from Homebrew, so a held
 one stays on the installed version; formulae that use it wait with it. `brew
@@ -380,14 +380,14 @@ upgrade <name>` by hand skips the wait. Everything else is updated as soon as a
 new version is out: casks, vendor-updated tools (claude, codex, agy, opencode,
 pixi, uv), plugins, and the apps that update themselves (`auto_updates` casks
 such as Hammerspoon, Spokenly, Vorssaint, Firefox, Signal, Zotero). `script/update`
-warns when one of these is still behind its cask 3 days after that version
-reached the tap, and when `gh` is not logged in.
+warns as soon as one of these is behind its cask, and when `gh` is not logged
+in.
 
 `macos/apps` lists the apps on the Mac whose updates are checked, with how the
 latest version of each is found: a cask (`cask:<token>`), a GitHub release
 (`github:<owner>/<repo>`) or the App Store (`appstore`), or `-` for one only
-recorded. `script/update` warns
-as soon as a newer version of a checked one is out.
+recorded. `script/update` warns as soon as a newer version of a checked one is
+out.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.
