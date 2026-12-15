@@ -30,14 +30,28 @@ use_separate_history() {
   fi
 }
 
+# GNU ls from coreutils (gls), when installed
+if command -v gls >/dev/null 2>&1; then
+    alias ls="command gls -F --color"
+    alias l="command gls -lAh --color"
+    alias ll="command gls -l --color"
+    alias la="command gls -A --color"
+fi
 if [ -x "$(command -v br)" ]; then
     alias l="br"
 fi
+# python is python3 where there is no python
+if ! command -v python >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    alias python="python3"
+fi
+[ -n "$ZSH_VERSION" ] && alias reload!='. ~/.zshrc'
 
 alias ma-tmux="tmux -CC new -A -s mac"
 alias dns-flush="sudo killall -HUP mDNSResponder"
 if [ "$(uname -s)" = Darwin ]; then
     alias skim="open -a Skim"
+    alias ios="open /Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
+    alias watchos="open /Applications/Xcode.app/Contents/Developer/Applications/Simulator\ \(Watch\).app"
 fi
 alias hc="history -c"
 
@@ -786,6 +800,7 @@ function ecr-login () { export APPTAINER_DOCKER_USERNAME=AWS APPTAINER_DOCKER_PA
 
 ## Docker
 alias d="docker"
+alias d-c="docker compose"
 alias dima="docker images"
 alias dim="docker images -f dangling=false"
 alias dps="docker ps"

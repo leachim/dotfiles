@@ -56,8 +56,7 @@ gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 
 ```
 ~/.dotfiles/
-├── aliases/           Shell aliases and git aliases (*.symlink)
-├── autocompletion/    Shell completion scripts
+├── aliases/           Shell aliases and git aliases, for bash and zsh (*.symlink)
 ├── bash/              Bash config (bash_profile, bashrc)
 ├── bin/               Executables added to $PATH
 ├── chrome/            chrome-headless-shell installer (bin/chrome-headless-shell, bin/chrome-fetch)
@@ -66,8 +65,6 @@ gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 ├── codex/             Codex CLI config (config.toml)
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
 ├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json)
-├── docker/            Docker aliases (*.zsh, auto-sourced)
-├── functions/         Autoloaded zsh functions and completions
 ├── ghostty/           Ghostty config (linked to ~/.config/ghostty)
 ├── hammerspoon/       Hammerspoon config (init.lua linked into ~/.hammerspoon)
 ├── git/               Git config, aliases, completion
@@ -79,16 +76,13 @@ gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 │   └── notes-reminders-sync/   Apple Notes ↔ Reminders sync (hourly at :55)
 ├── pixi/              pixi installer
 ├── release/           CLI tools from GitHub releases (gh, fzf, nvim, tectonic, starship, Rust tools)
-├── ruby/              Ruby/RVM config
 ├── rust/              Rust toolchain via rustup
 ├── script/            Bootstrap, install, update, link
 ├── starship/          Starship prompt config
-├── system/            Environment, PATH, keys, aliases (*.zsh)
 ├── tmux/              Tmux configuration
 ├── uv/                uv installer
 ├── vim/               Vim/Neovim config and plugin installer
-├── xcode/             Xcode aliases
-└── zsh/               Zsh config, Oh My Zsh, history, keybindings
+└── zsh/               Zsh config, Oh My Zsh, PATH, history, keybindings, functions/
 ```
 
 ## How It Works
@@ -127,7 +121,7 @@ at `~/.oh-my-zsh`.
 - Everything else -- loaded in between
 
 The match is on the exact name `path.zsh`, so a file named `_path.zsh` lands in the
-"everything else" pass instead. `system/path.zsh` is the single place that orders
+"everything else" pass instead. `zsh/path.zsh` is the single place that orders
 the system prefixes, including Homebrew's.
 
 This means adding a new `*.zsh` file to any topic directory picks it up automatically.

@@ -1,10 +1,8 @@
 # Base PATH order.
 #
-# This is deliberately the ONLY file that orders the system prefixes. It used to
-# be split between system/_path.zsh and homebrew/path.zsh, and because the
-# leading underscore kept `_path.zsh` out of zshrc's `*/path.zsh` pass, it loaded
-# *after* the homebrew prepend and pushed /usr/local/bin back in front of it --
-# so a stale Intel-era binary in /usr/local/bin shadowed the brew one.
+# This is deliberately the ONLY file that orders the system prefixes, so that
+# /usr/local/bin (a stale Intel-era binary there) never lands in front of
+# Homebrew's /opt/homebrew/bin.
 #
 # `typeset -U path` (set in zshrc) keeps the leftmost occurrence, so prepending
 # here promotes an entry even if it already appears further down.
