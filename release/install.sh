@@ -90,18 +90,19 @@ epoch () {
   date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s
 }
 
-# A release file is installed only once it has been on GitHub for min_age days
-# (DOTFILES_MIN_AGE_DAYS, default 3, as for Homebrew in script/update; 0 turns
-# the delay off): a compromised release is usually found and pulled within days.
-# It counts from the file's upload, so a file replaced later starts over.
-min_age=${DOTFILES_MIN_AGE_DAYS:-3}
+# A release file is installed only once it has been on GitHub for min_age hours
+# (DOTFILES_MIN_AGE_HOURS, default 12, as for Homebrew formulae in
+# script/update; 0 turns the delay off), so a compromised release that is found
+# and pulled quickly never arrives. It counts from the file's upload, so a file
+# replaced later starts over.
+min_age=${DOTFILES_MIN_AGE_HOURS:-12}
 names=()
 for a in "$@"; do
   if [ "$a" = --now ]; then min_age=0; else names+=("$a"); fi
 done
 set -- ${names[@]+"${names[@]}"}
 case "$min_age" in
-  ''|*[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_DAYS must be a number of days"; exit 1 ;;
+  ''|*[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_HOURS must be a number of hours"; exit 1 ;;
 esac
 
 # A logged-in gh (the GitHub API and Sigstore) checks attestations. Without
@@ -197,7 +198,7 @@ install_nvim_tree () {
   done
 }
 
-# The asset for this architecture in release $3, and its age in whole days
+# The asset for this architecture in release $3, and its age in whole hours
 # since upload, from the page GitHub's release view loads (no API rate limit,
 # which every user behind a login node's address shares). Sets the caller's
 # asset and age; asset is empty when the release has none.
@@ -218,10 +219,10 @@ release_asset () {
     echo "  cannot read the upload time of $asset in $repo $tag"
     return 1
   fi
-  age=$(( ($(date +%s) - when) / 86400 ))
+  age=$(( ($(date +%s) - when) / 3600 ))
 }
 
-# The newest of the last 10 releases last changed at least min_age days ago,
+# The newest of the last 10 releases last changed at least min_age hours ago,
 # from the release feed (no API rate limit). The feed also lists prereleases
 # (nightly, rc1) and releases of a project's other components
 # (tectonic_io_base@0.6.0), so only tags spelled like the latest one count: the
@@ -234,7 +235,7 @@ older_release () {
     rest=${tag#"$prefix"}
     [ "$prefix$rest" = "$tag" ] && [[ $rest =~ ^[0-9]+(\.[0-9]+)*$ ]] || continue
     when=$(epoch "$when") || continue
-    if [ $(( ($(date +%s) - when) / 86400 )) -ge "$min_age" ]; then
+    if [ $(( ($(date +%s) - when) / 3600 )) -ge "$min_age" ]; then
       echo "$tag"
       return 0
     fi
@@ -279,12 +280,12 @@ install_tool () {
     # Too new: the newest release past the delay instead, if that is an upgrade
     tag=$(older_release "$repo" "$latest") || return 1
     if [ -z "$tag" ]; then
-      echo "  $name: $latest is $age days old and none of the last 10 releases is $min_age days old"
+      echo "  $name: $latest is $age hours old and none of the last 10 releases is $min_age hours old"
       [ -x "$bin_dir/$name" ]
       return
     fi
     if [ -x "$bin_dir/$name" ] && { [ -z "$installed" ] || ! newer "$tag" "$installed"; }; then
-      echo "  $name: keeping ${installed:-the installed copy}, $latest is $age days old (waits $min_age)"
+      echo "  $name: keeping ${installed:-the installed copy}, $latest is $age hours old (waits $min_age)"
       return 0
     fi
     release_asset "$repo" "$spec" "$tag" || return 1
@@ -293,7 +294,7 @@ install_tool () {
       return 1
     fi
     if [ "$age" -lt "$min_age" ]; then
-      echo "  $name: $asset in $tag was uploaded $age days ago, waiting until it is $min_age"
+      echo "  $name: $asset in $tag was uploaded $age hours ago, waiting until it is $min_age"
       [ -x "$bin_dir/$name" ]
       return
     fi
