@@ -387,7 +387,8 @@ in.
 latest version of each is found: a cask (`cask:<token>`), a GitHub release
 (`github:<owner>/<repo>`) or the App Store (`appstore`), or `-` for one only
 recorded. `script/update` warns as soon as a newer version of a checked one is
-out.
+out. With the Brewfile it records what is on the Mac: `script/update` also warns
+about a formula or cask installed but not in the Brewfile.
 `~/.local/bin` comes first on PATH on every host. The claude, codex and agy installers,
 and the `python3.x` links uv makes, always write there: on a shared home those
 work on one architecture only.

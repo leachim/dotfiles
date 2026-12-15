@@ -412,6 +412,30 @@ check_tmux () {
 }
 check_tmux || true
 
+# Warn about a formula or cask installed but not in the Brewfile, so that the
+# Brewfile and macos/apps together record what is on the Mac. Formulae brought
+# in as dependencies are not counted.
+check_brewfile () {
+  local out kind name
+  [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
+  # It can exit non-zero when there is something to clean up
+  out=$(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file="$DOTFILES_ROOT/homebrew/Brewfile.symlink" 2>&1) ||
+    case "$out" in
+      *"Would uninstall"*) ;;
+      *) warn "brew bundle cleanup failed, installed packages not compared with the Brewfile"; return 0 ;;
+    esac
+  kind=
+  while IFS= read -r name; do
+    case "$name" in
+      "Would uninstall formulae:") kind=formula ;;
+      "Would uninstall casks:") kind=cask ;;
+      Would*|Run*|"") kind= ;;
+      *) [ -z "$kind" ] || warn "$name: $kind installed but not in the Brewfile (homebrew/Brewfile.symlink)" ;;
+    esac
+  done <<< "$out"
+}
+check_brewfile || true
+
 # Neither the casks that update themselves (auto_updates) nor the apps listed
 # in macos/apps, installed without brew, are upgraded here. Warn about one as
 # soon as a newer version is out than the one installed. The installed version
