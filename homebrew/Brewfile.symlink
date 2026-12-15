@@ -25,14 +25,18 @@ brew 'wget'
 
 # Apps (macOS only)
 cask 'codexbar' if OS.mac?
+cask 'cryptomator' if OS.mac?
+cask 'firefox' if OS.mac?
 cask 'fuse-t' if OS.mac?
 cask 'ghostty' if OS.mac?
 cask 'dorso' if OS.mac?
 cask 'openlogi' if OS.mac?
 cask 'posturr' if OS.mac?
+cask 'signal' if OS.mac?
 cask 'maccy' if OS.mac?
 cask 'skim' if OS.mac?
 cask 'thaw' if OS.mac?
+cask 'zotero' if OS.mac?
 
 # These update themselves as soon as a release is out (their in-app updaters,
 # switched on in macos/set-defaults.sh); script/update leaves them alone, as
