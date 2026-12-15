@@ -27,8 +27,8 @@ step () {
 }
 
 # Homebrew. A formula is upgraded only once its current version has been in
-# its tap for 12 hours (DOTFILES_MIN_AGE_HOURS, which also sets the wait of
-# release/install.sh; 0 turns the delay off): the date of the last commit to its file in the tap's
+# its tap for 12 hours (DOTFILES_MIN_AGE_HOURS, which release/install.sh reads
+# too, where the default is 24; 0 turns the delay off): the date of the last commit to its file in the tap's
 # GitHub repository, which needs a logged-in gh. Casks are upgraded at once,
 # except those that update themselves (auto_updates), which brew leaves alone.
 # tmux is never upgraded here (see check_tmux). A held formula is pinned during
@@ -422,10 +422,10 @@ check_tmux >/dev/null || true
 check_brewfile () {
   local out kind name requested
   [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
-  # It can exit non-zero when there is something to clean up
+  # It exits non-zero when there is something to clean up, a tap included
   out=$(HOMEBREW_NO_AUTO_UPDATE=1 brew bundle cleanup --file="$DOTFILES_ROOT/homebrew/Brewfile.symlink" 2>&1) ||
     case "$out" in
-      *"Would uninstall"*) ;;
+      *"Would "*) ;;
       *) warn "brew bundle cleanup failed, installed packages not compared with the Brewfile: $(grep -m1 -i error <<< "$out" || tail -1 <<< "$out")"; return 0 ;;
     esac
   requested=" $(brew list --formula --installed-on-request | tr '\n' ' ') "
@@ -436,7 +436,8 @@ check_brewfile () {
       "Would uninstall casks:") kind=cask ;;
       Would*|Run*|"") kind= ;;
       *)
-        [ "$kind" = formula ] && [[ "$requested" != *" $name "* ]] && continue
+        # A formula from a tap is listed with it (user/tap/name)
+        [ "$kind" = formula ] && [[ "$requested" != *" ${name##*/} "* ]] && continue
         [ -z "$kind" ] || warn "$name: $kind installed but not in the Brewfile (homebrew/Brewfile.symlink)" ;;
     esac
   done <<< "$out"
@@ -485,16 +486,17 @@ warn_behind () {
 }
 
 check_casks_behind () {
-  local names token version tap path app plist short build age json
+  local names token version tap path app plist short build age json out
   [ "$(uname -s)" = Darwin ] && command -v brew >/dev/null 2>&1 || return 0
   gh auth token >/dev/null 2>&1 || return 0
   names=$(brew list --cask)
   # One unknown cask would fail the brew info of them all
   if [ -f "$apps_file" ]; then
     for token in $(sed -n 's/^cask:\([^[:space:]]\{1,\}\)[[:space:]].*/\1/p' "$apps_file"); do
-      if brew info --cask "$token" >/dev/null 2>&1; then
+      # Another failure (no network) shows in the brew info of them all
+      if out=$(brew info --cask "$token" 2>&1); then
         names+=$'\n'$token
-      else
+      elif [[ "$out" == *"No available cask"* ]]; then
         warn "$apps_file: there is no cask $token"
       fi
     done
