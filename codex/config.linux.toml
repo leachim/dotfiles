@@ -83,12 +83,10 @@ extends = ":workspace"
 
 [permissions.confined.filesystem.":workspace_roots"]
 # :workspace keeps .git read-only, which turns every git commit into an
-# escalation request. Hooks and
-# config stay read-only, as in bin/claude-write-guard: they run code outside
-# the sandbox.
+# escalation request. All of it is writable here, hooks and config included:
+# the Linux sandbox already lets commands write $HOME, so protecting them
+# buys nothing (macOS keeps them read-only, see requirements.macos.toml).
 ".git" = "write"
-".git/hooks" = "read"
-".git/config" = "read"
 
 [permissions.confined.network]
 # Direct access, no domain proxy; claude allows every domain as well. With the

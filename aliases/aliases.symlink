@@ -246,7 +246,7 @@ agy() {
             return
             ;;
     esac
-    local d
+    local d g rules=
     while IFS= read -r d; do
         [ -n "$d" ] || continue
         set -- --add-dir "$d" "$@"
@@ -254,6 +254,14 @@ agy() {
     done <<EOF
 $(codex_project_dirs)
 EOF
+    # agy's sandbox keeps .git read-only and asks before its file tools touch
+    # it. Only a rule naming the literal path lifts that (a ** glob does not),
+    # so grant the current repo's git dir for this session.
+    g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+    if [ -n "$g" ]; then
+        rules="\"read_file($g)\",\"write_file($g)\""
+        set -- --settings "{\"permissions\":{\"allow\":[$rules]}}" "$@"
+    fi
     AI_AGENT=agy command agy "$@"
 }
 
