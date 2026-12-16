@@ -29,8 +29,6 @@ cask:spotify                Spotify.app
 -                           FileZilla.app
 -                           VLC.app
 -                           thePadToo.app
-# Installed by the Control D app
-github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
 
 # Installed and updated by the vendor's own installer (Microsoft AutoUpdate,
 # Adobe)
