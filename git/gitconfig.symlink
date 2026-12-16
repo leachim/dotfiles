@@ -67,7 +67,7 @@
 	defaultBranch = main
 [credential "https://github.com"]
 	helper = 
-	helper = !/Users/michaes/.local/bin/gh auth git-credential
+	helper = !gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/Users/michaes/.local/bin/gh auth git-credential
+	helper = !gh auth git-credential
