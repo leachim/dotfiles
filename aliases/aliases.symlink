@@ -52,6 +52,9 @@ if [ "$(uname -s)" = Darwin ]; then
     alias skim="open -a Skim"
     alias ios="open /Applications/Xcode.app/Contents/Developer/Applications/Simulator.app"
     alias watchos="open /Applications/Xcode.app/Contents/Developer/Applications/Simulator\ \(Watch\).app"
+    # The ctrld the Control D app installed and its daemon runs: the app does not
+    # update it. upgrade fetches Control D's current build and restarts the service.
+    alias ctrld-update='sudo "$HOME/Library/Application Support/ControlD/Control D Utility App/ctrld" upgrade'
 fi
 alias hc="history -c"
 

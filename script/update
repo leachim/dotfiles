@@ -26,18 +26,17 @@ step () {
   fi
 }
 
-# Homebrew. A formula is upgraded only once its current version has been in
-# its tap for 12 hours (DOTFILES_MIN_AGE_HOURS, which release/install.sh reads
-# too, where the default is 24; 0 turns the delay off): the date of the last commit to its file in the tap's
-# GitHub repository, which needs a logged-in gh. Casks are upgraded at once,
-# except those that update themselves (auto_updates), which brew leaves alone.
+# Homebrew. A formula or cask is upgraded only once its current version has
+# been in its tap for the hours homebrew/delays gives it: the date of the last
+# commit to its file in the tap's GitHub repository, which needs a logged-in gh.
+# Casks that update themselves (auto_updates) brew leaves alone.
 # tmux is never upgraded here (see check_tmux). A held formula is pinned during
 # the upgrade, so it does not come in as another's dependency or dependent, and
 # the formulae using it wait too. The casks in casks_kept are never upgraded.
 casks_kept=" music-decoy "
 brew_pinned=()
 update_brew () {
-  local min_age=${DOTFILES_MIN_AGE_HOURS:-12} kind kinds names list name tap path age hold waiting pinned
+  local delays=homebrew/delays has_gh= kind names list name tap path min_age age hold waiting pinned
   local held=() formulae=() casks=() ok=()
   if ! command -v brew >/dev/null 2>&1; then
     skip "homebrew (not installed)"
@@ -45,14 +44,10 @@ update_brew () {
   fi
   info "brew update"
   brew update --quiet
-  kinds="formula cask"
-  if [ "$min_age" -gt 0 ] && ! gh auth token >/dev/null 2>&1; then
-    skip "brew formulae (needs a logged-in gh to see how old each update is)"
-    kinds=cask
-  fi
+  gh auth token >/dev/null 2>&1 && has_gh=1
   # Formulae pinned by hand stay as they are
   pinned=" $(brew list --pinned | tr '\n' ' ')"
-  for kind in $kinds; do
+  for kind in formula cask; do
     names=$(brew outdated --"$kind" --quiet)
     [ -n "$names" ] || continue
     # name, tap, and the path of its file in the tap
@@ -72,8 +67,23 @@ for c in d["casks"]:
       elif [ "$name" = tmux ]; then
         echo "  tmux: not upgraded here, see the tmux check at the end"
         hold=1
-      elif [ "$kind" = formula ] && [ "$min_age" -gt 0 ]; then
+      else
+        min_age=${DOTFILES_MIN_AGE_HOURS:-$(awk -v n="$name" '
+          /^#/ || NF < 2 { next }
+          $1 == n { print $2; found = 1; exit }
+          $1 == "*" { d = $2 }
+          END { if (!found) print d }' "$delays")}
         age=
+      fi
+      if [ -n "$hold" ] || [ "$min_age" = 0 ]; then
+        :
+      elif [[ ! "$min_age" =~ ^[0-9]+$ ]]; then
+        echo "  $name: no delay in $delays, not upgraded"
+        hold=1
+      elif [ -z "$has_gh" ]; then
+        echo "  $name: not upgraded, needs a logged-in gh to see how old the update is"
+        hold=1
+      else
         [ "$path" = - ] ||
           age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
             --jq '(now - (.[0].commit.committer.date | fromdateiso8601)) / 3600 | floor') || age=

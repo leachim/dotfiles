@@ -2,7 +2,7 @@
 #
 # Command-line tools as prebuilt GitHub release binaries, the same set on every
 # host (macOS, Linux desktops and clusters): no toolchain in the home quota, no
-# compiling on shared login nodes, and the same release delay for every tool.
+# compiling on shared login nodes, and a release delay set per tool (TOOLS).
 #
 # Binaries go into ~/.local/<arch>/bin where that exists (hosts whose NFS home
 # is shared across architectures, see hosts/hostnames/), else ~/.local/bin.
@@ -15,7 +15,7 @@
 # every tool below is installed. On macOS the tools in brew_on_macos are left
 # out: their projects publish no macOS build, so the Brewfile has them. Tool names as
 # arguments limit a run to those (starship/install.sh runs it with starship).
-# --now installs the latest release without the delay below:
+# --now installs the latest release without the delay:
 #   release/install.sh --now fzf
 #
 # Left out on purpose, upgraded by hand: tmux (a new client cannot talk to a
@@ -63,27 +63,31 @@ prefix=$(dirname "$bin_dir")
 tag_dir="$bin_dir/.release-tags"
 mkdir -p "$bin_dir" "$tag_dir"
 
-# name, GitHub repo, attest or -, release asset. The asset is "rust" for an
+# name, hours, GitHub repo, attest or -, release asset. hours: how long a
+# release file must have been on GitHub before it is installed (0: at once), so
+# a compromised release that is found and pulled quickly never arrives; it
+# counts from the file's upload, so a file replaced later starts over.
+# DOTFILES_MIN_AGE_HOURS, when set, replaces it for every tool. The asset is "rust" for an
 # archive named by a Rust target triple (see targets), else an extended regex, matched ignoring case, in which
 # {os} stands for this system's name, {arch} for x86_64 or aarch64 and {goarch}
 # for its Go name (amd64, arm64). attest: the project publishes GitHub build
 # attestations for its release archives, so one is required (see
 # verify_attestation).
 TOOLS='
-gh        cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
-sk        skim-rs/skim                   -       rust
-bat       sharkdp/bat                    -       rust
-eza       eza-community/eza              -       rust
-btop      aristocratos/btop              -       rust
-fd        sharkdp/fd                     attest  rust
-delta     dandavison/delta               -       rust
-zoxide    ajeetdsouza/zoxide             attest  rust
-rg        BurntSushi/ripgrep             attest  rust
-tectonic  tectonic-typesetting/tectonic  -       rust
-fzf       junegunn/fzf                   -       ^fzf-[0-9.]+-{os}_{goarch}\.tar\.gz$
-nvim      neovim/neovim                  -       ^nvim-{os}-({arch}|{goarch})\.tar\.gz$
-starship  starship/starship              -       rust
-jq        jqlang/jq                      attest  ^jq-{os}-{goarch}$
+gh        3   cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
+sk        24  skim-rs/skim                   -       rust
+bat       24  sharkdp/bat                    -       rust
+eza       3   eza-community/eza              -       rust
+btop      3   aristocratos/btop              -       rust
+fd        24  sharkdp/fd                     attest  rust
+delta     24  dandavison/delta               -       rust
+zoxide    24  ajeetdsouza/zoxide             attest  rust
+rg        24  BurntSushi/ripgrep             attest  rust
+tectonic  24  tectonic-typesetting/tectonic  -       rust
+fzf       24  junegunn/fzf                   -       ^fzf-[0-9.]+-{os}_{goarch}\.tar\.gz$
+nvim      24  neovim/neovim                  -       ^nvim-{os}-({arch}|{goarch})\.tar\.gz$
+starship  24  starship/starship              -       rust
+jq        24  jqlang/jq                      attest  ^jq-{os}-{goarch}$
 '
 
 # GNU date on Linux, BSD date on macOS: seconds since the epoch of an ISO 8601
@@ -92,19 +96,15 @@ epoch () {
   date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s
 }
 
-# A release file is installed only once it has been on GitHub for min_age hours
-# (DOTFILES_MIN_AGE_HOURS, default 24; script/update reads it too, for Homebrew
-# formulae, where the default is 12; 0 turns the delay off), so a compromised release that is found
-# and pulled quickly never arrives. It counts from the file's upload, so a file
-# replaced later starts over.
-min_age=${DOTFILES_MIN_AGE_HOURS:-24}
+# The delay for every tool in place of its hours in TOOLS (--now: 0)
+override=${DOTFILES_MIN_AGE_HOURS-}
 names=()
 for a in "$@"; do
-  if [ "$a" = --now ]; then min_age=0; else names+=("$a"); fi
+  if [ "$a" = --now ]; then override=0; else names+=("$a"); fi
 done
 set -- ${names[@]+"${names[@]}"}
-case "$min_age" in
-  ''|*[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_HOURS must be a number of hours"; exit 1 ;;
+case "$override" in
+  *[!0-9]*) echo "  release binaries: DOTFILES_MIN_AGE_HOURS must be a number of hours"; exit 1 ;;
 esac
 
 # A logged-in gh (the GitHub API and Sigstore) checks attestations. Without
@@ -224,8 +224,8 @@ release_asset () {
   age=$(( ($(date +%s) - when) / 3600 ))
 }
 
-# The newest of the last 10 releases last changed at least min_age hours ago,
-# from the release feed (no API rate limit). The feed also lists prereleases
+# The newest of the last 10 releases last changed at least the caller's min_age
+# hours ago, from the release feed (no API rate limit). The feed also lists prereleases
 # (nightly, rc1) and releases of a project's other components
 # (tectonic_io_base@0.6.0), so only tags spelled like the latest one count: the
 # same prefix followed by a version of digits and dots.
@@ -253,7 +253,7 @@ newer () {
 
 # Called on the left of ||, where set -e does not apply: every step checks itself.
 install_tool () {
-  local name=$1 repo=$2 attest=$3 spec=$4 tag latest installed asset age tmp exe
+  local name=$1 min_age=$2 repo=$3 attest=$4 spec=$5 tag latest installed asset age tmp exe
   if [ -n "$DOTFILES_UPGRADE" ] && [ ! -e "$bin_dir/$name" ] && ! command -v "$name" >/dev/null 2>&1; then
     return 0
   fi
@@ -344,7 +344,7 @@ for name in "$@"; do
 done
 
 failed=()
-while read -r name repo attest spec; do
+while read -r name hours repo attest spec; do
   [ -z "$name" ] && continue
   if [ $# -gt 0 ] && ! printf '%s\n' "$@" | grep -qxF "$name"; then
     continue
@@ -352,7 +352,7 @@ while read -r name repo attest spec; do
   case "$brew_on_macos" in
     *" $name "*) [ $# -eq 0 ] || echo "  $name: no macOS release build, the Brewfile installs it"; continue ;;
   esac
-  install_tool "$name" "$repo" "$attest" "$spec" || failed+=("$name")
+  install_tool "$name" "${override:-$hours}" "$repo" "$attest" "$spec" || failed+=("$name")
 done <<< "$TOOLS"
 
 if [ ${#failed[@]} -gt 0 ]; then
