@@ -74,11 +74,11 @@ mkdir -p "$bin_dir" "$tag_dir"
 # attestations for its release archives, so one is required (see
 # verify_attestation).
 TOOLS='
-gh        3   cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
+gh        0   cli/cli                        attest  ^gh_[0-9.]+_{os}_{goarch}\.(tar\.gz|zip)$
 sk        24  skim-rs/skim                   -       rust
 bat       24  sharkdp/bat                    -       rust
-eza       3   eza-community/eza              -       rust
-btop      3   aristocratos/btop              -       rust
+eza       24  eza-community/eza              -       rust
+btop      24  aristocratos/btop              -       rust
 fd        24  sharkdp/fd                     attest  rust
 delta     24  dandavison/delta               -       rust
 zoxide    24  ajeetdsouza/zoxide             attest  rust
