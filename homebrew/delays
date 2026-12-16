@@ -3,3 +3,5 @@
 # upgrades it; 0 upgrades at once. One per line: name, hours. * is every one
 # not listed. DOTFILES_MIN_AGE_HOURS, when set, replaces them all.
 *                 3
+eza               24
+btop              24
