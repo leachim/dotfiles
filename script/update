@@ -32,8 +32,7 @@ step () {
 # Casks that update themselves (auto_updates) brew leaves alone.
 # tmux is never upgraded here (see check_tmux). A held formula is pinned during
 # the upgrade, so it does not come in as another's dependency or dependent, and
-# the formulae using it wait too. The casks in casks_kept are never upgraded.
-casks_kept=" music-decoy "
+# the formulae using it wait too.
 brew_pinned=()
 update_brew () {
   local delays=homebrew/delays has_gh= kind names list name tap path min_age age hold waiting pinned
@@ -61,10 +60,7 @@ for c in d["casks"]:
     while read -r name tap path; do
       [ "$kind" = cask ] || case "$pinned" in *" $name "*) continue ;; esac
       hold=
-      if [ "$kind" = cask ] && [[ "$casks_kept" == *" $name "* ]]; then
-        echo "  $name: kept, not upgraded here (casks_kept)"
-        hold=1
-      elif [ "$name" = tmux ]; then
+      if [ "$name" = tmux ]; then
         echo "  tmux: not upgraded here, see the tmux check at the end"
         hold=1
       else

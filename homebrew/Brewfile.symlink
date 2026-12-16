@@ -30,7 +30,6 @@ brew 'wget'
 cask 'codexbar' if OS.mac?
 cask 'cryptomator' if OS.mac?
 cask 'fuse-t' if OS.mac?
-# Kept as installed: script/update does not upgrade it (casks_kept)
 cask 'music-decoy' if OS.mac?
 
 # These update themselves as soon as a release is out (their in-app updaters,
