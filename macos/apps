@@ -26,6 +26,9 @@ cask:spotify                Spotify.app
 cask:support                Support.app
 cask:windows-app            Windows App.app
 cask:zoom                   zoom.us.app
+# The DNS daemon the Control D Utility App installs and runs as root (launchd
+# ctrld); checked against its release
+github:Control-D-Inc/ctrld  ~/Library/Application Support/ControlD/Control D Utility App/ctrld
 # Not checked: no cask or release feed to compare with
 -                           Control D Utility App.app
 -                           ETH Self Service.app
