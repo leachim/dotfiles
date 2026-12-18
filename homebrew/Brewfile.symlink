@@ -31,22 +31,36 @@ cask 'codexbar' if OS.mac?
 cask 'cryptomator' if OS.mac?
 cask 'fuse-t' if OS.mac?
 cask 'music-decoy' if OS.mac?
+cask 'raspberry-pi-imager' if OS.mac?
 cask 'tailscale-app' if OS.mac?
 
 # These update themselves as soon as a release is out (their in-app updaters,
 # switched on in macos/set-defaults.sh for Hammerspoon, Spokenly and Vorssaint);
 # script/update leaves them alone, as brew does for every auto_updates cask,
-# and warns when one is behind its cask.
+# and warns when one is behind its cask. A cask that installs a .pkg holds no
+# app to read the version from: macos/apps names it.
+cask 'affinity-designer' if OS.mac?
+cask 'bettermouse' if OS.mac?
+cask 'claude' if OS.mac?
+cask 'discord' if OS.mac?
+cask 'docker-desktop' if OS.mac?
 cask 'dorso' if OS.mac?
 cask 'firefox' if OS.mac?
 cask 'gcloud-cli' if OS.mac?
 cask 'ghostty' if OS.mac?
+cask 'google-chrome' if OS.mac?
+cask 'google-drive' if OS.mac?
+cask 'grok-build-app' if OS.mac?
 cask 'hammerspoon' if OS.mac?
+cask 'iterm2' if OS.mac?
 cask 'maccy' if OS.mac?
+cask 'nordvpn' if OS.mac?
 cask 'openlogi' if OS.mac?
 cask 'signal' if OS.mac?
 cask 'skim' if OS.mac?
 cask 'slack' if OS.mac?
 cask 'spokenly' if OS.mac?
+cask 'vlc' if OS.mac?
 cask 'vorssaint' if OS.mac?
+cask 'zoom' if OS.mac?
 cask 'zotero' if OS.mac?

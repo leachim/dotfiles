@@ -1,5 +1,6 @@
-# Apps on this Mac that brew does not install, grouped by how they were
-# installed: with the Brewfile, the record of what is on the Mac. script/update
+# Apps on this Mac that brew does not install (and the .pkg casks, whose app
+# brew cannot name), grouped by how they were installed: with the Brewfile,
+# the record of what is on the Mac. script/update
 # warns as soon as a newer version of a checked one is out.
 #
 # One app per line: how its latest version is found, then the app.
@@ -12,21 +13,18 @@
 # (~ allowed) whose --version prints its version. An app not on this machine is
 # skipped.
 
-# Installed directly, from the vendor's download
-cask:nordvpn                NordVPN.app
-cask:zoom                   zoom.us.app
-cask:google-chrome          Google Chrome.app
+# Installed by brew from the Brewfile, but the cask runs the vendor's .pkg and
+# holds no app, so script/update needs to be told which app to read
 cask:google-drive           Google Drive.app
+cask:nordvpn                NordVPN.app
+cask:tailscale-app          Tailscale.app
+cask:zoom                   zoom.us.app
+
+# Installed directly, from the vendor's download
 cask:spotify                Spotify.app
--                           Affinity Designer 2.app
--                           BetterMouse.app
 -                           ChatGPT.app
--                           Claude.app
 -                           Control D Utility App.app
--                           Discord.app
--                           Docker.app
 -                           FileZilla.app
--                           VLC.app
 -                           thePadToo.app
 
 # Installed and updated by the vendor's own installer (Microsoft AutoUpdate,
