@@ -4,14 +4,13 @@
 # loads. Nothing can ask for a password here: an update that needs sudo is
 # skipped (see upgrade_casks_unattended in script/update) and sent to Pushover
 # as a notification of its own, naming the app and the command to run by hand.
-# Failed steps are sent as a notification too, the other warnings (an app
-# behind its cask, a newer tmux, ...) low-key. Each is sent once, and again only
-# after it has cleared and come back.
+# Failed steps are sent as one notification, the other warnings (an app behind
+# its cask, a newer tmux, ...) as another. Everything still open is sent again
+# every day, until it is dealt with.
 
 cd "$(dirname "$0")"/../.. || exit 1
 root=$(pwd -P)
 state=$HOME/.local/state/dotfiles-update
-pushed=$state/pushed
 mkdir -p "$state"
 
 # launchd starts with PATH=/usr/bin:/bin:/usr/sbin:/sbin
@@ -38,37 +37,23 @@ if [ "$rc" -ne 0 ] && [ ! -s "$report" ]; then
   echo "failed: script/update (exit $rc, before its report)" > "$report"
 fi
 
-# A warning's key drops the days it has been out, so it is sent only once
-current=$(sed -E 's/ \(for [0-9]+ days?\)$//' "$report" | sort -u)
-touch "$pushed"
-new=$(comm -13 "$pushed" <(printf '%s\n' "$current" | sed '/^$/d'))
-
-sent=() failures=() others=()
+failures=() others=()
 while IFS= read -r line; do
   case "$line" in
     '') ;;
-    "needs sudo: "*)
-      "$root/bin/push-notify" "$line" "dotfiles update" && sent+=("$line") ;;
-    "failed: "*) failures+=("$line") ;;
+    "needs sudo: "*) "$root/bin/push-notify" "$line" "dotfiles update" ;;
+    "failed: "*) failures+=("${line#failed: }") ;;
     *) others+=("$line") ;;
   esac
-done <<< "$new"
+done < <(sort -u "$report" 2>/dev/null)
 if [ ${#failures[@]} -gt 0 ]; then
-  names=$(printf '%s, ' "${failures[@]#failed: }")
+  names=$(printf '%s, ' "${failures[@]}")
   "$root/bin/push-notify" "update failed: ${names%, } (log: ~/Library/Logs/dotfiles-update.log)" \
-    "dotfiles update" && sent+=("${failures[@]}")
+    "dotfiles update"
 fi
-if [ ${#others[@]} -gt 0 ] &&
-  "$root/bin/push-info" "$(printf '%s\n' "${others[@]}")" "dotfiles update"; then
-  sent+=("${others[@]}")
+if [ ${#others[@]} -gt 0 ]; then
+  "$root/bin/push-notify" "$(printf '%s\n' "${others[@]}")" "dotfiles update"
 fi
-
-# Keep what is still current and was sent before or now; a cleared one drops
-# out, so it is sent again if it comes back
-{
-  comm -12 "$pushed" <(printf '%s\n' "$current")
-  printf '%s\n' ${sent[@]+"${sent[@]}"}
-} | sed '/^$/d' | sort -u > "$pushed.new" && mv "$pushed.new" "$pushed"
 
 echo "=== $(date '+%F %T') done (exit $rc)"
 exit "$rc"

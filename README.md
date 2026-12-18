@@ -58,7 +58,7 @@ Unattended nothing can type a password: an update that needs sudo (a cask that
 installs a `.pkg`, a changed Claude Code or codex managed settings file) is skipped
 and sent to Pushover as a notification of its own, naming it and the command to
 run by hand. Failed steps are sent as a notification, other warnings low-key; each
-is sent once, and again only after it has cleared and come back.
+still open is sent again every day, until it is dealt with.
 
 ## Repository Structure
 
