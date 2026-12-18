@@ -22,7 +22,7 @@ cask:tailscale-app          Tailscale.app
 
 # Installed directly, from the vendor's download, and updated by its own
 # updater; checked against the cask
-cask:spotify                Spotify (old).app
+cask:spotify                Spotify.app
 cask:support                Support.app
 cask:windows-app            Windows App.app
 cask:zoom                   zoom.us.app
