@@ -18,7 +18,6 @@ cask:zoom                   zoom.us.app
 cask:google-chrome          Google Chrome.app
 cask:google-drive           Google Drive.app
 cask:spotify                Spotify.app
-cask:bitwarden              Bitwarden.app
 -                           Affinity Designer 2.app
 -                           BetterMouse.app
 -                           ChatGPT.app
@@ -40,6 +39,7 @@ appstore                    reMarkable.app
 -                           AllMyBatteries.app
 -                           Anybox.app
 -                           AusweisApp.app
+-                           Bitwarden.app
 -                           Duplicate Tabs Remover.app
 -                           Hush.app
 -                           Jomo.app
