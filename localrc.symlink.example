@@ -44,6 +44,9 @@
 
 # --- Claude Code ---
 export CLAUDE_CODE_NO_FLICKER=1
+# Work account (email or number in `cswap list`): claude-work logs in with it
+# on macOS, and bin/cswap-guard shows it in CodexBar by default.
+# export CLAUDE_WORK_ACCOUNT=""
 
 # --- Backups ---
 # GPG key id duplicity signs backups with, used by backup-restore-signed.

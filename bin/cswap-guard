@@ -10,8 +10,10 @@ unchanged:
 - `list --json` gains `"supportsAccountSwitching": false`. CodexBar then treats
   a click on an account as "show its usage" instead of "switch to it", so the
   work account's usage is one click away and the live login never moves.
-- `list --json` also reports the account named by SHOWN (alias, number or
-  email) as the active one, whatever the live login is. CodexBar shows the
+- `list --json` also reports the work account as the active one, whatever the
+  live login is. The work account is CLAUDE_WORK_ACCOUNT (email, number or
+  alias), picked out of ~/.localrc (not sourced, since CodexBar does not run a
+  shell), else from the environment, else the alias "work". CodexBar shows the
   active account's usage by default and in its menu bar icon, so this makes the
   work account the default view. It is display only: the "active" marker in
   CodexBar then no longer says which account Claude Code is logged in to; ask
@@ -23,12 +25,27 @@ CSWAP_REAL overrides the path of the real executable.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
 REAL = os.environ.get("CSWAP_REAL") or os.path.expanduser("~/.local/bin/cswap")
 INDEX = os.path.expanduser("~/.claude-swap-backup/sequence.json")
-SHOWN = "work"
+LOCALRC = os.path.expanduser("~/.localrc")
+
+
+def shown_account():
+    """The account to present as active: CLAUDE_WORK_ACCOUNT, else "work"."""
+    value = None
+    try:
+        with open(LOCALRC) as f:
+            for line in f:
+                m = re.match(r"\s*(?:export\s+)?CLAUDE_WORK_ACCOUNT=(.*)$", line)
+                if m:
+                    value = m.group(1).strip().strip("'\"")
+    except OSError:
+        pass
+    return value or os.environ.get("CLAUDE_WORK_ACCOUNT") or "work"
 
 
 def switch_target(argv):
@@ -68,9 +85,9 @@ def disabled_account(target):
 
 
 def show_as_active(payload):
-    """Mark the SHOWN account as the active one in a list payload, if it is there."""
+    """Mark the work account as the active one in a list payload, if it is there."""
     rows = [r for r in payload["accounts"] if isinstance(r, dict)]
-    wanted = SHOWN.lower()
+    wanted = shown_account().strip().lower()
     shown = [
         r
         for r in rows
@@ -78,6 +95,7 @@ def show_as_active(payload):
         in (str(r.get("number")), str(r.get("email") or "").lower(), str(r.get("alias") or "").lower())
     ]
     if len(shown) != 1:
+        print(f"cswap-guard: {len(shown)} accounts match {wanted!r}; active left as is", file=sys.stderr)
         return
     for r in rows:
         r["active"] = r is shown[0]
