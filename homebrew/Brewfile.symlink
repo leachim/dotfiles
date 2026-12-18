@@ -46,6 +46,7 @@ cask 'maccy' if OS.mac?
 cask 'openlogi' if OS.mac?
 cask 'signal' if OS.mac?
 cask 'skim' if OS.mac?
+cask 'slack' if OS.mac?
 cask 'spokenly' if OS.mac?
 cask 'vorssaint' if OS.mac?
 cask 'zotero' if OS.mac?

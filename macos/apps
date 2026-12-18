@@ -18,6 +18,7 @@ cask:zoom                   zoom.us.app
 cask:google-chrome          Google Chrome.app
 cask:google-drive           Google Drive.app
 cask:spotify                Spotify.app
+cask:bitwarden              Bitwarden.app
 -                           Affinity Designer 2.app
 -                           BetterMouse.app
 -                           ChatGPT.app
@@ -32,32 +33,29 @@ cask:spotify                Spotify.app
 # Installed and updated by the vendor's own installer (Microsoft AutoUpdate,
 # Adobe)
 -                           Adobe Acrobat DC/Adobe Acrobat.app
--                           Microsoft Excel.app
--                           Microsoft OneNote.app
--                           Microsoft Outlook.app
--                           Microsoft PowerPoint.app
 -                           Microsoft Teams.app
--                           Microsoft Word.app
--                           OneDrive.app
 
 # Installed from the App Store
 appstore                    reMarkable.app
 -                           AllMyBatteries.app
 -                           Anybox.app
 -                           AusweisApp.app
--                           Bitwarden.app
 -                           Duplicate Tabs Remover.app
 -                           Hush.app
 -                           Jomo.app
 -                           Kagi for Safari.app
 -                           Keyword Search.app
+-                           Microsoft Excel.app
+-                           Microsoft Outlook.app
+-                           Microsoft PowerPoint.app
+-                           Microsoft Word.app
 -                           Noir.app
+-                           OneDrive.app
 -                           PDFgear.app
 -                           PastePal.app
 -                           RedirectWeb.app
 -                           Shadowrocket.app
 -                           SingleFile.app
--                           Slack.app
 -                           SocialFocus.app
 -                           StopTheMadness Pro.app
 -                           Tabs Saver for Safari.app
