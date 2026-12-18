@@ -8,6 +8,29 @@
 launchd_hourly () {
   local label=$1 minute=$2
   shift 2
+  launchd_load "$label" "hourly at :$minute" "
+    <key>Minute</key>
+    <integer>$minute</integer>" "$@"
+}
+
+# launchd_daily <label> <hour> <minute> <program> [args...]
+#
+# As launchd_hourly, once a day at <hour>:<minute>. A run missed while the Mac
+# slept starts when it wakes.
+launchd_daily () {
+  local label=$1 hour=$2 minute=$3
+  shift 3
+  launchd_load "$label" "daily at $hour:$(printf %02d "$minute")" "
+    <key>Hour</key>
+    <integer>$hour</integer>
+    <key>Minute</key>
+    <integer>$minute</integer>" "$@"
+}
+
+# launchd_load <label> <when, for the message> <StartCalendarInterval keys> <program> [args...]
+launchd_load () {
+  local label=$1 when=$2 interval=$3
+  shift 3
   local domain dst log args="" arg plist
   domain="gui/$(id -u)"
   dst="$HOME/Library/LaunchAgents/$label.plist"
@@ -29,9 +52,7 @@ launchd_hourly () {
   <array>$args
   </array>
   <key>StartCalendarInterval</key>
-  <dict>
-    <key>Minute</key>
-    <integer>$minute</integer>
+  <dict>$interval
   </dict>
   <key>StandardOutPath</key>
   <string>$log</string>
@@ -57,5 +78,5 @@ EOF
   mkdir -p "$(dirname "$dst")" "$(dirname "$log")"
   printf '%s\n' "$plist" > "$dst" || fail "could not write $dst"
   launchctl bootstrap "$domain" "$dst" || fail "could not load $label"
-  success "loaded $label (hourly at :$minute, log: $log)"
+  success "loaded $label ($when, log: $log)"
 }

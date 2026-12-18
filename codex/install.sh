@@ -129,6 +129,13 @@ build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
 # personality and safety rules cannot drift apart.
 link_codex_item "$HOME/.dotfiles/agents/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
 
+# Unattended (the daily automations/dotfiles-update run) nothing can type the
+# sudo password: name the file to install by hand instead
+sudo_skipped () {
+    [ -n "${DOTFILES_UNATTENDED:-}" ] || return 1
+    warning "needs sudo: $1 differs from the tracked copy (run script/link)"
+}
+
 # Print the diff a sudo install applies: installed copy (or nothing) -> tracked copy
 show_install_diff () {
     if [ -e "$2" ]; then diff -u "$2" "$1"; else diff -u /dev/null "$1"; fi | sed 's/^/    /'
@@ -141,7 +148,7 @@ show_install_diff () {
 if [ "$(uname -s)" = Darwin ]; then
     gitcfg_src="$HOME/.dotfiles/git/gitconfig.sandbox"
     gitcfg_dst=/etc/codex/gitconfig
-    if ! cmp -s "$gitcfg_src" "$gitcfg_dst"; then
+    if ! cmp -s "$gitcfg_src" "$gitcfg_dst" && ! sudo_skipped "$gitcfg_dst"; then
         echo "  Installing $gitcfg_src -> $gitcfg_dst (sudo)"
         show_install_diff "$gitcfg_src" "$gitcfg_dst"
         { sudo mkdir -p /etc/codex && sudo cp "$gitcfg_src" "$gitcfg_dst"; } ||
@@ -150,7 +157,7 @@ if [ "$(uname -s)" = Darwin ]; then
 
     req_src="$DOTFILES_CODEX/requirements.macos.toml"
     req_dst=/etc/codex/requirements.toml
-    if ! cmp -s "$req_src" "$req_dst"; then
+    if ! cmp -s "$req_src" "$req_dst" && ! sudo_skipped "$req_dst"; then
         echo "  Installing $req_src -> $req_dst (sudo)"
         show_install_diff "$req_src" "$req_dst"
         if { sudo mkdir -p /etc/codex &&

@@ -118,12 +118,54 @@ for c in d["casks"]:
     info "brew upgrade ${ok[*]}"
     brew upgrade --formula "${ok[@]}"
   fi
-  if [ ${#casks[@]} -gt 0 ]; then
+  if [ ${#casks[@]} -gt 0 ] && [ -n "${DOTFILES_UNATTENDED:-}" ]; then
+    upgrade_casks_unattended "${casks[@]}"
+  elif [ ${#casks[@]} -gt 0 ]; then
     info "brew upgrade --cask ${casks[*]}"
     brew upgrade --cask "${casks[@]}"
   fi
   brew cleanup
   success "homebrew"
+}
+
+# Unattended, nothing can type a password. A cask whose upgrade needs root (a
+# .pkg installer, a package receipt or kext to remove) is not tried; one that
+# asks for sudo all the same fails at once through the askpass set up below,
+# and brew reverts it. Both are warned about as "needs sudo", to upgrade by
+# hand. One cask at a time, so the failure is that cask's.
+upgrade_casks_unattended () {
+  local token root installed version rc=0
+  while IFS=$'\t' read -r token root installed version; do
+    if [ "$root" = 1 ]; then
+      warn "needs sudo: $token $installed → $version (brew upgrade --cask $token)"
+      continue
+    fi
+    info "brew upgrade --cask $token"
+    rm -f "$DOTFILES_SUDO_ASKED"
+    if ! brew upgrade --cask "$token" </dev/null; then
+      if [ -f "$DOTFILES_SUDO_ASKED" ]; then
+        warn "needs sudo: $token $installed → $version (brew upgrade --cask $token)"
+      else
+        rc=1
+      fi
+    fi
+  done < <(brew info --json=v2 --cask "$@" | python3 -I -c '
+import json, os, sys
+for c in json.load(sys.stdin)["casks"]:
+    root = False
+    for a in c["artifacts"]:
+        for k, v in a.items():
+            if k in ("pkg", "installer"):
+                root = True
+            elif k == "uninstall":
+                root |= any(isinstance(d, dict) and ("pkgutil" in d or "kext" in d) for d in v)
+            elif k == "binary":
+                for x in v:
+                    if isinstance(x, dict) and "target" in x:
+                        d = os.path.dirname(os.path.expanduser(x["target"]))
+                        root |= os.path.isdir(d) and not os.access(d, os.W_OK)
+    print(c["token"], int(root), c.get("installed") or "?", c["version"].split(",")[0], sep="\t")')
+  return $rc
 }
 
 # Rust toolchain
@@ -367,7 +409,19 @@ update_chrome_headless_shell () {
 # file, from steps and child scripts alike
 DOTFILES_WARNINGS=$(mktemp) || DOTFILES_WARNINGS=
 export DOTFILES_WARNINGS
-trap 'rm -f "$DOTFILES_WARNINGS"' EXIT
+trap 'rm -f "$DOTFILES_WARNINGS"; [ -z "${askpass_dir:-}" ] || rm -rf "$askpass_dir"' EXIT
+
+# Unattended (DOTFILES_UNATTENDED, set by the daily automations/dotfiles-update
+# run) sudo cannot ask for a password. brew runs sudo -A when SUDO_ASKPASS is
+# set; this askpass fails at once and leaves a mark, so the cask that asked is
+# reported instead of the run hanging. A plain sudo fails without a terminal.
+if [ -n "${DOTFILES_UNATTENDED:-}" ]; then
+  askpass_dir=$(mktemp -d)
+  DOTFILES_SUDO_ASKED=$askpass_dir/asked
+  printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$DOTFILES_SUDO_ASKED" > "$askpass_dir/askpass"
+  chmod +x "$askpass_dir/askpass"
+  export SUDO_ASKPASS=$askpass_dir/askpass DOTFILES_SUDO_ASKED
+fi
 
 # Without a logged-in gh, formulae are not upgraded, release archives are
 # installed without checking their attestations, and self-updating casks are
@@ -609,6 +663,14 @@ if [ -f "$warnings" ]; then
   while IFS= read -r w; do
     warn "$w"
   done < "$warnings"
+fi
+# DOTFILES_REPORT names a file for the warnings and the failed steps, one per
+# line, for automations/dotfiles-update to send on
+if [ -n "${DOTFILES_REPORT:-}" ]; then
+  {
+    [ ! -f "$warnings" ] || cat "$warnings"
+    for name in ${failed[@]+"${failed[@]}"}; do printf 'failed: %s\n' "$name"; done
+  } > "$DOTFILES_REPORT" || true
 fi
 if [ ${#failed[@]} -gt 0 ]; then
   fail "failed: ${failed[*]}"

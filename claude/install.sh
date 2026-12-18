@@ -136,6 +136,13 @@ for entry in "$HOME/.claude:personal" "$HOME/.claude-work:work"; do
     done
 done
 
+# Unattended (the daily automations/dotfiles-update run) nothing can type the
+# sudo password: name the file to install by hand instead
+sudo_skipped () {
+    [ -n "${DOTFILES_UNATTENDED:-}" ] || return 1
+    warning "needs sudo: $1 differs from the tracked copy (run script/link)"
+}
+
 # Print the diff a sudo install applies: installed copy (or nothing) -> tracked copy
 show_install_diff () {
     if [ -e "$2" ]; then diff -u "$2" "$1"; else diff -u /dev/null "$1"; fi | sed 's/^/    /'
@@ -147,7 +154,7 @@ show_install_diff () {
 if [ "$(uname -s)" = Darwin ]; then
     gitcfg_src="$HOME/.dotfiles/git/gitconfig.sandbox"
     gitcfg_dst="/Library/Application Support/ClaudeCode/gitconfig"
-    if ! cmp -s "$gitcfg_src" "$gitcfg_dst"; then
+    if ! cmp -s "$gitcfg_src" "$gitcfg_dst" && ! sudo_skipped "$gitcfg_dst"; then
         echo "  Installing $gitcfg_src -> $gitcfg_dst (sudo)"
         show_install_diff "$gitcfg_src" "$gitcfg_dst"
         { sudo mkdir -p "$(dirname "$gitcfg_dst")" && sudo cp "$gitcfg_src" "$gitcfg_dst"; } ||
@@ -158,7 +165,7 @@ if [ "$(uname -s)" = Darwin ]; then
     managed_dst="/Library/Application Support/ClaudeCode/managed-settings.json"
     if ! /usr/bin/plutil -convert xml1 -o /dev/null "$managed_src" 2>/dev/null; then
         warning "$managed_src does not parse; managed settings not installed"
-    elif ! cmp -s "$managed_src" "$managed_dst"; then
+    elif ! cmp -s "$managed_src" "$managed_dst" && ! sudo_skipped "$managed_dst"; then
         echo "  Installing $managed_src -> $managed_dst (sudo)"
         show_install_diff "$managed_src" "$managed_dst"
         { sudo mkdir -p "$(dirname "$managed_dst")" &&

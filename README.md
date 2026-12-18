@@ -31,7 +31,7 @@ Bootstrap will prompt you for:
    - Codex CLI config
    - Ghostty config (links ~/.config/ghostty; the app comes from the Brewfile)
    - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
-   - Each automation in `automations/` (hourly launchd agents; macOS only), one prompt per automation
+   - Each automation in `automations/` (launchd agents, hourly, the update daily; macOS only), one prompt per automation
    - opencode config (Linux only)
    - Antigravity CLI (agy) and its config
    - pixi
@@ -51,6 +51,14 @@ them). Anything absent is skipped, so it is safe on every host.
 `script/update` only upgrades what is already installed. On macOS `script/install`
 also offers the Brewfile (`homebrew/install.sh`), so a formula or cask added there
 gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
+
+On macOS `automations/dotfiles-update` runs `script/update` every day at 5:30 (or
+on waking, after a missed run), logging to `~/Library/Logs/dotfiles-update.log`.
+Unattended nothing can type a password: an update that needs sudo (a cask that
+installs a `.pkg`, a changed Claude Code or codex managed settings file) is skipped
+and sent to Pushover as a notification of its own, naming it and the command to
+run by hand. Failed steps are sent as a notification, other warnings low-key; each
+is sent once, and again only after it has cleared and come back.
 
 ## Repository Structure
 
