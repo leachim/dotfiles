@@ -36,13 +36,14 @@ cask:zoom                   zoom.us.app
 # Discontinued, its cask disabled (the cask affinity is its successor)
 -                           Affinity Designer 2.app
 
-# Installed and updated by Microsoft AutoUpdate; checked against the casks
-cask:microsoft-excel        Microsoft Excel.app
-cask:microsoft-onenote      Microsoft OneNote.app
-cask:microsoft-outlook      Microsoft Outlook.app
-cask:microsoft-powerpoint   Microsoft PowerPoint.app
+# Installed and updated by Microsoft AutoUpdate. Teams is checked against its
+# cask; Office is not checked, by choice
 cask:microsoft-teams        Microsoft Teams.app
-cask:microsoft-word         Microsoft Word.app
+-                           Microsoft Excel.app
+-                           Microsoft OneNote.app
+-                           Microsoft Outlook.app
+-                           Microsoft PowerPoint.app
+-                           Microsoft Word.app
 
 # Installed from the App Store, which updates them (App Store > Settings >
 # Automatic Updates). Checked where Apple's public lookup has the Mac version
