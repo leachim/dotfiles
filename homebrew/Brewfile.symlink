@@ -39,7 +39,6 @@ cask 'tailscale-app' if OS.mac?
 # script/update leaves them alone, as brew does for every auto_updates cask,
 # and warns when one is behind its cask. A cask that installs a .pkg holds no
 # app to read the version from: macos/apps names it.
-cask 'affinity-designer' if OS.mac?
 cask 'bettermouse' if OS.mac?
 cask 'claude' if OS.mac?
 cask 'discord' if OS.mac?

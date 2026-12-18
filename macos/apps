@@ -22,6 +22,8 @@ cask:zoom                   zoom.us.app
 
 # Installed directly, from the vendor's download
 cask:spotify                Spotify.app
+# Discontinued, its cask disabled (the cask affinity is its successor)
+-                           Affinity Designer 2.app
 -                           ChatGPT.app
 -                           Control D Utility App.app
 -                           FileZilla.app
