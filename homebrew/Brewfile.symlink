@@ -31,6 +31,7 @@ cask 'codexbar' if OS.mac?
 cask 'cryptomator' if OS.mac?
 cask 'fuse-t' if OS.mac?
 cask 'music-decoy' if OS.mac?
+cask 'tailscale-app' if OS.mac?
 
 # These update themselves as soon as a release is out (their in-app updaters,
 # switched on in macos/set-defaults.sh for Hammerspoon, Spokenly and Vorssaint);

@@ -13,7 +13,6 @@
 # skipped.
 
 # Installed directly, from the vendor's download
-cask:tailscale-app          Tailscale.app
 cask:nordvpn                NordVPN.app
 cask:zoom                   zoom.us.app
 cask:google-chrome          Google Chrome.app
