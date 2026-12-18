@@ -536,13 +536,20 @@ app_version () {
 }
 
 # Warn when $current is older than $latest, out for $age days. A version that
-# is not a number (a cask at :latest) is not compared.
+# is not a number (a cask at :latest) is not compared. For its first
+# DOTFILES_GRACE_DAYS (1) an app's own updater has time to catch up: the
+# warning is marked "grace period", and the daily automations/dotfiles-update
+# run shows it in its log but does not send it to Pushover.
 warn_behind () {
-  local name=$1 current=${2#v} latest=${3#v} age=$4
+  local name=$1 current=${2#v} latest=${3#v} age=$4 grace=${DOTFILES_GRACE_DAYS:-1}
   [ -n "$current" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
   case "$latest" in [0-9]*) ;; *) return 0 ;; esac
   [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || return 0
-  warn "$name: $current installed, $latest is out (for $age days)"
+  if [[ $age =~ ^[0-9]+$ ]] && [ "$age" -lt "$grace" ]; then
+    warn "$name: $current installed, $latest is out (for $age days, grace period)"
+  else
+    warn "$name: $current installed, $latest is out (for $age days)"
+  fi
 }
 
 check_casks_behind () {
@@ -642,6 +649,9 @@ check_listed_behind () {
 import datetime, json, sys
 try:
     r = json.load(sys.stdin)["results"][0]
+    # An app sold for iPhone and Mac together has only the iPhone version here
+    if r["kind"] != "mac-software":
+        sys.exit()
     released = datetime.datetime.fromisoformat(r["currentVersionReleaseDate"].replace("Z", "+00:00"))
 except (ValueError, KeyError, IndexError):
     sys.exit()

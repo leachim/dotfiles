@@ -59,6 +59,8 @@ installs a `.pkg`, a changed Claude Code or codex managed settings file) is skip
 and sent to Pushover as a notification of its own, naming it and the command to
 run by hand. Failed steps are sent as one notification, other warnings as another; all
 that is still open is sent again every day, until it is dealt with.
+A newer version out for less than a day is only logged, marked "grace period":
+an app's own updater gets that day to catch up.
 
 ## Repository Structure
 

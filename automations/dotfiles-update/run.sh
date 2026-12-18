@@ -7,6 +7,8 @@
 # Failed steps are sent as one notification, the other warnings (an app behind
 # its cask, a newer tmux, ...) as another. Everything still open is sent again
 # every day, until it is dealt with.
+# A version out for less than a day ("grace period", see warn_behind in
+# script/update) is only logged: the app's own updater may still catch up.
 
 cd "$(dirname "$0")"/../.. || exit 1
 root=$(pwd -P)
@@ -40,7 +42,7 @@ fi
 failures=() others=()
 while IFS= read -r line; do
   case "$line" in
-    '') ;;
+    ''|*", grace period)") ;;
     "needs sudo: "*) "$root/bin/push-notify" "$line" "dotfiles update" ;;
     "failed: "*) failures+=("${line#failed: }") ;;
     *) others+=("$line") ;;

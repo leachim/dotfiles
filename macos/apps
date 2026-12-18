@@ -1,7 +1,8 @@
 # Apps on this Mac that brew does not install (and the .pkg casks, whose app
 # brew cannot name), grouped by how they were installed: with the Brewfile,
-# the record of what is on the Mac. script/update
-# warns as soon as a newer version of a checked one is out.
+# the record of what is on the Mac. script/update warns as soon as a newer
+# version of a checked one is out; for its first day (the grace period) the
+# warning is only shown, not sent to Pushover by the daily run.
 #
 # One app per line: how its latest version is found, then the app.
 #   cask:<token>          the Homebrew cask's version (its age: the last commit
@@ -19,39 +20,53 @@ cask:google-drive           Google Drive.app
 cask:nordvpn                NordVPN.app
 cask:tailscale-app          Tailscale.app
 
-# Installed directly, from the vendor's download
-cask:spotify                Spotify.app
+# Installed directly, from the vendor's download, and updated by its own
+# updater; checked against the cask
+cask:chatgpt                ChatGPT.app
+cask:spotify                Spotify (old).app
+cask:support                Support.app
+cask:windows-app            Windows App.app
 cask:zoom                   zoom.us.app
+# Not checked: no cask or release feed to compare with
+-                           Control D Utility App.app
+-                           ETH Self Service.app
+-                           FileZilla.app
+-                           HP Easy Scan.app
+-                           polybox.app
+-                           thePadToo.app
 # Discontinued, its cask disabled (the cask affinity is its successor)
 -                           Affinity Designer 2.app
--                           ChatGPT.app
--                           Control D Utility App.app
--                           FileZilla.app
--                           thePadToo.app
 
-# Installed and updated by the vendor's own installer (Microsoft AutoUpdate,
-# Adobe)
--                           Adobe Acrobat DC/Adobe Acrobat.app
--                           Microsoft Teams.app
+# Installed and updated by Microsoft AutoUpdate; checked against the casks
+cask:microsoft-excel        Microsoft Excel.app
+cask:microsoft-onenote      Microsoft OneNote.app
+cask:microsoft-outlook      Microsoft Outlook.app
+cask:microsoft-powerpoint   Microsoft PowerPoint.app
+cask:microsoft-teams        Microsoft Teams.app
+cask:microsoft-word         Microsoft Word.app
+# The cask's version (26.228.1122.0003) never matches the app's, so it would
+# always look behind; AutoUpdate updates it with the apps above
+-                           OneDrive.app
 
-# Installed from the App Store
+# Installed from the App Store, which updates them (App Store > Settings >
+# Automatic Updates). Checked where Apple's public lookup has the Mac version
+appstore                    Apple Configurator.app
+appstore                    Bitwarden.app
+appstore                    Noir.app
+appstore                    PDFgear.app
 appstore                    reMarkable.app
+appstore                    WireGuard.app
+appstore                    Xcode.app
+# Not checked: sold for iPhone and Mac together, these have only the iPhone
+# version in the lookup, which says nothing about the Mac app
 -                           AllMyBatteries.app
 -                           Anybox.app
 -                           AusweisApp.app
--                           Bitwarden.app
 -                           Duplicate Tabs Remover.app
 -                           Hush.app
 -                           Jomo.app
 -                           Kagi for Safari.app
 -                           Keyword Search.app
--                           Microsoft Excel.app
--                           Microsoft Outlook.app
--                           Microsoft PowerPoint.app
--                           Microsoft Word.app
--                           Noir.app
--                           OneDrive.app
--                           PDFgear.app
 -                           PastePal.app
 -                           RedirectWeb.app
 -                           Shadowrocket.app
@@ -61,5 +76,12 @@ appstore                    reMarkable.app
 -                           Tabs Saver for Safari.app
 -                           WhatsApp.app
 -                           Wipr.app
--                           WireGuard.app
 -                           uBlock Origin Lite.app
+
+# Updated with something else: Chrome (its web apps), or made locally
+-                           Google Docs.app
+-                           Google Sheets.app
+-                           Google Slides.app
+-                           Overleaf.app
+-                           Claude Code URL Handler.app
+-                           CloseNotificationKeyboard.app
