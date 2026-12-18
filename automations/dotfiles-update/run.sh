@@ -33,10 +33,21 @@ done
 
 report=$state/report
 rm -f "$report"
-DOTFILES_UNATTENDED=1 DOTFILES_REPORT=$report ./script/update </dev/null
+# A hung command would keep this run going for good, and launchd starts no
+# next one meanwhile: stop the whole run after 3 hours. GNU timeout (Homebrew
+# coreutils) signals the command's whole process group, brew and all.
+limit=()
+for t in timeout gtimeout; do
+  command -v "$t" >/dev/null 2>&1 && limit=("$t" --kill-after=5m 3h) && break
+done
+DOTFILES_UNATTENDED=1 DOTFILES_REPORT=$report ${limit[@]+"${limit[@]}"} ./script/update </dev/null
 rc=$?
-if [ "$rc" -ne 0 ] && [ ! -s "$report" ]; then
+if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+  echo "failed: script/update (stopped after 3 hours)" >> "$report"
+elif [ "$rc" -ne 0 ] && [ ! -s "$report" ]; then
   echo "failed: script/update (exit $rc, before its report)" > "$report"
+elif [ ${#limit[@]} -eq 0 ]; then
+  echo "no timeout command (brew install coreutils): script/update runs without a time limit" >> "$report"
 fi
 
 failures=() others=()
@@ -53,8 +64,18 @@ if [ ${#failures[@]} -gt 0 ]; then
   "$root/bin/push-notify" "update failed: ${names%, } (log: ~/Library/Logs/dotfiles-update.log)" \
     "dotfiles update"
 fi
+# Pushover takes at most 1024 characters, the first line ("folder · host")
+# included: as many warnings as fit in 900, then how many more are in the log
 if [ ${#others[@]} -gt 0 ]; then
-  "$root/bin/push-notify" "$(printf '%s\n' "${others[@]}")" "dotfiles update"
+  body= n=0
+  for line in "${others[@]}"; do
+    [ $(( ${#body} + ${#line} + 1 )) -le 900 ] || break
+    body+="$line"$'\n'
+    n=$(( n + 1 ))
+  done
+  [ "$n" -eq ${#others[@]} ] ||
+    body+="… $(( ${#others[@]} - n )) more in ~/Library/Logs/dotfiles-update.log"
+  "$root/bin/push-notify" "${body%$'\n'}" "dotfiles update"
 fi
 
 echo "=== $(date '+%F %T') done (exit $rc)"

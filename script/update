@@ -539,13 +539,31 @@ app_version () {
 # is not a number (a cask at :latest) is not compared. For its first
 # DOTFILES_GRACE_DAYS (1) an app's own updater has time to catch up: the
 # warning is marked "grace period", and the daily automations/dotfiles-update
-# run shows it in its log but does not send it to Pushover.
+# run shows it in its log but does not send it to Pushover. Both must be
+# recent: $age (a cask's is that of the last commit to its file, which an
+# unrelated edit resets) and the first run here that saw $latest out, kept in
+# $behind_seen. The 4 hours' slack lets the next day's run, a little earlier,
+# end the grace period.
+behind_seen=${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/behind-seen
 warn_behind () {
   local name=$1 current=${2#v} latest=${3#v} age=$4 grace=${DOTFILES_GRACE_DAYS:-1}
+  local now first
   [ -n "$current" ] && [ -n "$age" ] && [ "$current" != "$latest" ] || return 0
   case "$latest" in [0-9]*) ;; *) return 0 ;; esac
   [ "$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -1)" = "$latest" ] || return 0
-  if [[ $age =~ ^[0-9]+$ ]] && [ "$age" -lt "$grace" ]; then
+  now=$(date +%s)
+  first=$(awk -F '\t' -v n="$name" -v l="$latest" '$1 == n && $2 == l { print $3; exit }' \
+    "$behind_seen" 2>/dev/null)
+  if [ -z "$first" ]; then
+    first=$now
+    # One line per app: the version it was last seen behind
+    mkdir -p "${behind_seen%/*}" &&
+      { awk -F '\t' -v n="$name" '$1 != n' "$behind_seen" 2>/dev/null
+        printf '%s\t%s\t%s\n' "$name" "$latest" "$now"; } > "$behind_seen.new" &&
+      mv "$behind_seen.new" "$behind_seen"
+  fi
+  if [[ $age =~ ^[0-9]+$ ]] && [ "$age" -lt "$grace" ] &&
+     [ $(( now - first )) -lt $(( grace * 86400 - 4 * 3600 )) ]; then
     warn "$name: $current installed, $latest is out (for $age days, grace period)"
   else
     warn "$name: $current installed, $latest is out (for $age days)"
@@ -584,8 +602,11 @@ check_casks_behind () {
     case ",$version," in
       *",$short,"*|*",$build,"*)
         vbuild=${version#*,} vbuild=${vbuild%%,*}
+        # Only builds of the same length are the same scheme: a cask build that
+        # is a date (2.1,20241105) is not compared with the app's 345
         [[ $version == *,* && $short == "${version%%,*}" && $vbuild =~ ^[0-9]+$ &&
-          $build =~ ^[0-9]+$ ]] && (( 10#$build < 10#$vbuild )) || continue
+          $build =~ ^[0-9]+$ && ${#build} -eq ${#vbuild} ]] &&
+          (( 10#$build < 10#$vbuild )) || continue
         short="$short ($build)" version="${version%%,*} ($vbuild)" ;;
     esac
     age=$(gh api "repos/${tap%%/*}/homebrew-${tap#*/}/commits?path=$path&per_page=1" \
