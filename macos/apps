@@ -43,9 +43,6 @@ cask:microsoft-outlook      Microsoft Outlook.app
 cask:microsoft-powerpoint   Microsoft PowerPoint.app
 cask:microsoft-teams        Microsoft Teams.app
 cask:microsoft-word         Microsoft Word.app
-# The cask's version (26.228.1122.0003) never matches the app's, so it would
-# always look behind; AutoUpdate updates it with the apps above
--                           OneDrive.app
 
 # Installed from the App Store, which updates them (App Store > Settings >
 # Automatic Updates). Checked where Apple's public lookup has the Mac version
