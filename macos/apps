@@ -18,10 +18,10 @@
 cask:google-drive           Google Drive.app
 cask:nordvpn                NordVPN.app
 cask:tailscale-app          Tailscale.app
-cask:zoom                   zoom.us.app
 
 # Installed directly, from the vendor's download
 cask:spotify                Spotify.app
+cask:zoom                   zoom.us.app
 # Discontinued, its cask disabled (the cask affinity is its successor)
 -                           Affinity Designer 2.app
 -                           ChatGPT.app

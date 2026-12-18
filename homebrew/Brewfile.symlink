@@ -61,5 +61,4 @@ cask 'slack' if OS.mac?
 cask 'spokenly' if OS.mac?
 cask 'vlc' if OS.mac?
 cask 'vorssaint' if OS.mac?
-cask 'zoom' if OS.mac?
 cask 'zotero' if OS.mac?
