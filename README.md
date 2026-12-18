@@ -52,7 +52,7 @@ them). Anything absent is skipped, so it is safe on every host.
 also offers the Brewfile (`homebrew/install.sh`), so a formula or cask added there
 gets installed. `macos/set-defaults.sh` reapplies the macOS defaults.
 
-On macOS `automations/dotfiles-update` runs `script/update` every day at 5:30 (or
+On macOS `automations/dotfiles-update` runs `script/update` every day at 10:00 (or
 on waking, after a missed run), logging to `~/Library/Logs/dotfiles-update.log`.
 Unattended nothing can type a password: an update that needs sudo (a cask that
 installs a `.pkg`, a changed Claude Code or codex managed settings file) is skipped
