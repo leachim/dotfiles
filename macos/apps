@@ -20,7 +20,6 @@ cask:nordvpn                NordVPN.app
 cask:tailscale-app          Tailscale.app
 
 # Installed directly, from the vendor's download
--                           Grok Build.app
 cask:spotify                Spotify.app
 cask:zoom                   zoom.us.app
 # Discontinued, its cask disabled (the cask affinity is its successor)
