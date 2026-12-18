@@ -27,6 +27,7 @@ brew 'tree'
 brew 'wget'
 
 # Apps (macOS only)
+cask 'archivewebpage' if OS.mac?
 cask 'codexbar' if OS.mac?
 cask 'cryptomator' if OS.mac?
 cask 'fuse-t' if OS.mac?
