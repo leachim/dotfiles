@@ -8,13 +8,15 @@
 model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 
-# Sandbox: off on Linux. Commands run with :danger-full-access, unconfined
-# like Claude Code and agy on these hosts; only macOS sandboxes the agents.
-# The `confined` profile below is kept unused: set default_permissions back to
-# "confined" to sandbox again (writes in $HOME, the workspace and the
-# project's scratch folders; reads everything but the denied credential paths).
+# Sandbox and approvals: off on Linux. Commands run with :danger-full-access
+# (unconfined, like Claude Code on these hosts; agy keeps its own sandbox) and
+# codex never asks for permission. The `confined` profile below is kept
+# unused: to sandbox again set default_permissions = "confined" and
+# approval_policy = { granular = { sandbox_approval = true,
+# request_permissions = true, rules = true, mcp_elicitations = true,
+# skill_approval = true } }.
 default_permissions = ":danger-full-access"
-approval_policy = { granular = { sandbox_approval = true, request_permissions = true, rules = true, mcp_elicitations = true, skill_approval = true } }
+approval_policy = "never"
 
 # AI_AGENT marks shells codex spawns as agent-driven, so hosts/*.sh skip slow
 # cluster init; the codex() wrapper in aliases/aliases.symlink sets it too, this
