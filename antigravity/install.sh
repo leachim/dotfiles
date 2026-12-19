@@ -110,9 +110,9 @@ if [ "$(uname -s)" = Darwin ] && ! grep -qxF '[permissions.agy]' /etc/codex/requ
 fi
 
 # macOS: CodexBar reads agy's usage but looks for the binary on PATH. A launchd
-# agent sets ANTIGRAVITY_CLI_PATH for GUI apps at login. An app that starts
-# before the agent has run (a login item) misses the value until it is
-# restarted.
+# agent sets ANTIGRAVITY_CLI_PATH for GUI apps at login and then starts
+# CodexBar, so CodexBar always inherits it. As a login item CodexBar would
+# race the agent at boot and miss the value: turn off its Launch at Login.
 install_agy_path_agent () {
     label=local.antigravity-cli-path
     domain="gui/$(id -u)"
@@ -126,10 +126,9 @@ install_agy_path_agent () {
   <string>$label</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/launchctl</string>
-    <string>setenv</string>
-    <string>ANTIGRAVITY_CLI_PATH</string>
-    <string>$AGY_BIN</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>/bin/launchctl setenv ANTIGRAVITY_CLI_PATH '$AGY_BIN'; /usr/bin/pgrep -xq CodexBar || /usr/bin/open -g -b com.steipete.codexbar 2> /dev/null; exit 0</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
