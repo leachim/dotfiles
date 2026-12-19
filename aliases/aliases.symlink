@@ -164,8 +164,7 @@ no_sandbox_on_mac () {
 # the repo's results/splits/logs/data/runs/wandb/artifacts links point at, and
 # Results/<name>, Data/<name> on both, where <name> is the
 # lowercased repo directory name. Only existing directories strictly below the
-# two scratch roots, and none with a dot in the path (codex's -c key syntax
-# splits on dots). Alps only (Clariden, Daint: CLUSTER_NAME is set by CSCS);
+# two scratch roots, and none with a dot in the path. Used by agy(). Alps only (Clariden, Daint: CLUSTER_NAME is set by CSCS);
 # prints nothing elsewhere.
 # Inside a git repo, ritom's Results/<name> and Data/<name> are created first
 # if missing: a grant only covers folders that exist at launch, so a project
@@ -193,23 +192,12 @@ codex_project_dirs () {
     done | sort -u | awk 'k == "" || index($0, k "/") != 1 { print; k = $0 }'
 }
 # CODEX_NO_DAEMON=1 (set in hosts/hostnames/*.sh) runs without the shared
-# background app-server. The sandbox writes only the workspace and temp dirs
-# (on Linux also $HOME, see codex/config.linux.toml);
-# the project's data folders (codex_project_dirs) are added as write grants at
-# launch, so datasets and run outputs can go to scratch rather than into the
-# checkout. Other projects' folders and the rest of scratch stay read-only.
+# background app-server. On macOS the sandbox writes only the workspace and
+# temp dirs; Linux runs unsandboxed (codex/config.linux.toml).
 codex() {
-    local d
-    # Linux: rebuild ~/.codex/config.toml so its deny list names only paths
-    # that exist (see drop_missing_denies in codex/install.sh).
+    # Linux: rebuild ~/.codex/config.toml from config.linux.toml, keeping the
+    # host-local tail (see codex/install.sh).
     [ "$(uname -s)" = Darwin ] || sh "$HOME/.dotfiles/codex/install.sh" --config-only >&2
-    while IFS= read -r d; do
-        [ -n "$d" ] || continue
-        set -- -c "permissions.confined.filesystem.$d=\"write\"" "$@"
-        echo "codex: write access to $d" >&2
-    done <<EOF
-$(codex_project_dirs)
-EOF
     set -- ${CODEX_NO_DAEMON:+--no-daemon} "$@"
     if [ "$PWD" = "/cluster/home" ]; then
         AI_AGENT=codex command codex -C "$HOME" "$@"
@@ -231,9 +219,10 @@ opencode() (
 # (root-owned as /etc/codex/requirements.toml), with the directory it starts in
 # as the workspace; the binary is off PATH (antigravity/install.sh), so this
 # wrapper is the way to start it. The GIT_CONFIG_* values are those codex sets
-# for its own shells in codex/config.toml. On Alps, the project's scratch
-# folders (codex_project_dirs) are added via --add-dir so agy's terminal sandbox
-# mounts only this project's Results/Data dirs read-write.
+# for its own shells in codex/config.toml. On Linux agy runs without its
+# terminal sandbox (antigravity/settings.linux.json); the project's scratch
+# folders (codex_project_dirs) are added via --add-dir so its file tools reach
+# this project's Results/Data dirs without asking.
 agy() {
     if [ "$(uname -s)" = Darwin ]; then
         AI_AGENT=agy GIT_CONFIG_GLOBAL=/etc/codex/gitconfig GIT_CONFIG_COUNT=2 \

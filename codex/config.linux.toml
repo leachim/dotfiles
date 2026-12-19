@@ -8,17 +8,12 @@
 model = "gpt-6.3-astra"
 model_reasoning_effort = "medium"
 
-# Sandbox. Deliberately loose on Linux: commands read everything except the
-# credential paths denied in the profile below, and write $HOME, the workspace
-# and the temp dirs. What it is for: ~/.secrets stays unreadable, and scratch
-# (/ritom, /iopsstor) stays read-only apart from the project's Results/Data
-# folders the codex() wrapper grants (codex_project_dirs). A command that needs
-# more asks: codex prompts to run it outside the sandbox or to widen the
-# sandbox, and nothing leaves it without that approval. An approved
-# unsandboxed command is not confined at all, ~/.secrets included.
-# There is no root-owned requirements layer without root, so nothing pins this
-# selection against CLI overrides here.
-default_permissions = "confined"
+# Sandbox: off on Linux. Commands run with :danger-full-access, unconfined
+# like Claude Code and agy on these hosts; only macOS sandboxes the agents.
+# The `confined` profile below is kept unused: set default_permissions back to
+# "confined" to sandbox again (writes in $HOME, the workspace and the
+# project's scratch folders; reads everything but the denied credential paths).
+default_permissions = ":danger-full-access"
 approval_policy = { granular = { sandbox_approval = true, request_permissions = true, rules = true, mcp_elicitations = true, skill_approval = true } }
 
 # AI_AGENT marks shells codex spawns as agent-driven, so hosts/*.sh skip slow

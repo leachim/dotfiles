@@ -212,8 +212,9 @@ link_agy "$HOME/.dotfiles/agents/CLAUDE.md" GEMINI.md
 # rule token by token from the start of the command, each token anchored, so
 # there is one rule per token position, up to 12.
 #
-# macOS adds the keys of settings.macos.json.
-if [ "$(uname -s)" = Darwin ]; then os_settings="$DOTFILES_AGY/settings.macos.json"; else os_settings=; fi
+# macOS adds the keys of settings.macos.json, Linux those of settings.linux.json,
+# which switch the terminal sandbox off (and with it Auto mode, which needs it).
+if [ "$(uname -s)" = Darwin ]; then os_settings="$DOTFILES_AGY/settings.macos.json"; else os_settings="$DOTFILES_AGY/settings.linux.json"; fi
 python3 -I - "$GEMINI_DIR/antigravity-cli/settings.json" "$DOTFILES_AGY/settings.json" $os_settings <<'EOF' || exit 1
 import json, os, sys
 
