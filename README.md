@@ -148,8 +148,9 @@ that installs the CLI if missing and symlinks config out of this repo.
 
 On macOS, agents may write only inside the directory they were started in, so an
 agent can edit this repo only when started in `~/.dotfiles`. Network access is
-open. On Linux hosts (HPC, bsse) no agent is sandboxed: Claude Code, Codex and
-agy run commands unconfined, with only their permission rules and prompts.
+open. On Linux hosts (HPC, bsse) Claude Code and Codex run commands
+unconfined, with only their permission rules and prompts; agy keeps its own
+terminal sandbox, which its Auto mode needs.
 
 - Claude Code: `claude/install.sh` copies `claude/managed-settings.macos.json` to
   `/Library/Application Support/ClaudeCode/managed-settings.json` (sudo; re-run
@@ -173,9 +174,9 @@ agy run commands unconfined, with only their permission rules and prompts.
   personal accounts). `antigravity/install.sh` downloads the binary the way
   Google's installer does (release manifest, SHA-512 check) but skips its
   `agy install` step, which appends a PATH line to every shell profile. On
-  Linux it goes to `~/.local/bin/agy` and runs with no sandbox:
-  `antigravity/settings.linux.json` sets `enableTerminalSandbox` to false and
-  the mode to `accept-edits` (Auto mode needs the sandbox). On macOS it
+  Linux it goes to `~/.local/bin/agy` and runs in its own terminal sandbox:
+  `antigravity/settings.linux.json` pins `enableTerminalSandbox` on and the
+  mode to `auto`. On macOS it
   goes to `~/.local/libexec/agy`, off PATH, and the `agy()` wrapper runs the
   whole process under `codex sandbox` with the profile `agy` of
   `codex/requirements.macos.toml`: the codex boundary plus write access to

@@ -219,10 +219,10 @@ opencode() (
 # (root-owned as /etc/codex/requirements.toml), with the directory it starts in
 # as the workspace; the binary is off PATH (antigravity/install.sh), so this
 # wrapper is the way to start it. The GIT_CONFIG_* values are those codex sets
-# for its own shells in codex/config.toml. On Linux agy runs without its
-# terminal sandbox (antigravity/settings.linux.json); the project's scratch
-# folders (codex_project_dirs) are added via --add-dir so its file tools reach
-# this project's Results/Data dirs without asking.
+# for its own shells in codex/config.toml. On Linux agy runs in Auto mode in
+# its terminal sandbox (antigravity/settings.linux.json); the project's scratch
+# folders (codex_project_dirs) are added via --add-dir so the sandbox mounts
+# only this project's Results/Data dirs read-write.
 agy() {
     if [ "$(uname -s)" = Darwin ]; then
         AI_AGENT=agy GIT_CONFIG_GLOBAL=/etc/codex/gitconfig GIT_CONFIG_COUNT=2 \

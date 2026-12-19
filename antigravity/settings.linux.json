@@ -1,4 +1,4 @@
 {
-  "enableTerminalSandbox": false,
-  "agentMode": "accept-edits"
+  "enableTerminalSandbox": true,
+  "agentMode": "auto"
 }
