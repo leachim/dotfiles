@@ -167,7 +167,9 @@ terminal sandbox, which its Auto mode needs.
   `codex/requirements.macos.toml` to `/etc/codex/requirements.toml` (sudo),
   which rejects full-access sandbox modes however codex is launched. On Linux
   (`codex/config.linux.toml`) it runs with `:danger-full-access`, no sandbox, and
-  `approval_policy = "never"`, so it never asks for permission;
+  asks only for what `codex/rules/ask.rules` marks `prompt` (deletes such as
+  `rm`, `git rm`, `git clean`, `git branch -D`, and force-pushes whose flag
+  comes before the refspec); other approval requests are declined unasked;
   the old `confined` profile stays in the file, unused, for switching back.
 - opencode has no sandbox. On macOS `script/install` does not offer it, its
   installer skips, and the shell wrapper refuses to start it.

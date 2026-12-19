@@ -129,6 +129,20 @@ build_codex_config "$DOTFILES_CODEX/$cfg" "$CODEX_DIR/config.toml"
 # personality and safety rules cannot drift apart.
 link_codex_item "$HOME/.dotfiles/agents/CLAUDE.md" "$CODEX_DIR/AGENTS.md"
 
+# Linux: codex runs unsandboxed and asks only when a rule says so; ask.rules
+# names the commands that must still ask (deletes, force-pushes). Codex reads
+# every *.rules file in ~/.codex/rules, next to its own default.rules, but
+# skips symlinks (0.179), so the file is copied: re-run after editing it.
+if [ "$(uname -s)" != Darwin ]; then
+    mkdir -p "$CODEX_DIR/rules"
+    rules_dst="$CODEX_DIR/rules/ask.rules"
+    [ -L "$rules_dst" ] && rm "$rules_dst"
+    if ! cmp -s "$DOTFILES_CODEX/rules/ask.rules" "$rules_dst"; then
+        cp "$DOTFILES_CODEX/rules/ask.rules" "$rules_dst" &&
+            echo "  Copied $DOTFILES_CODEX/rules/ask.rules -> $rules_dst"
+    fi
+fi
+
 # Unattended (the daily automations/dotfiles-update run) nothing can type the
 # sudo password: name the file to install by hand instead
 sudo_skipped () {

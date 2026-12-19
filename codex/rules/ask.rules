@@ -1,0 +1,15 @@
+# Commands codex must ask about even though it otherwise runs without approval
+# (Linux: approval_policy prompts only for rules). Prefix match on tokens; a
+# list is a set of alternatives for that position. There is no wildcard, so a
+# force flag after the refspec (git push origin main --force) is not caught.
+# Copied into ~/.codex/rules/ by codex/install.sh (codex skips symlinks).
+
+# Deletes
+prefix_rule(pattern=[["rm", "rmdir", "unlink", "shred"]], decision="prompt")
+prefix_rule(pattern=["git", ["rm", "clean"]], decision="prompt")
+prefix_rule(pattern=["git", "branch", ["-D", "-d", "--delete"]], decision="prompt")
+
+# Force-pushes
+prefix_rule(pattern=["git", "push", ["-f", "--force", "--force-with-lease", "--force-if-includes"]], decision="prompt")
+prefix_rule(pattern=["git", "push", ["origin", "-u"], ["-f", "--force", "--force-with-lease", "--force-if-includes"]], decision="prompt")
+prefix_rule(pattern=["git", "push", "-u", "origin", ["-f", "--force", "--force-with-lease", "--force-if-includes"]], decision="prompt")
