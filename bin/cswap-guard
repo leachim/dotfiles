@@ -18,6 +18,12 @@ unchanged:
   work account the default view. It is display only: the "active" marker in
   CodexBar then no longer says which account Claude Code is logged in to; ask
   `cswap list` for that.
+- When claude-swap cannot read the work account's usage (a timeout, say), it
+  reports the row as unavailable with only lastGoodUsage. CodexBar never puts
+  last-known numbers on its menu bar and falls back to the ambient Claude
+  source, which is the personal account. For the work account only, a last
+  good reading under MAX_LAST_GOOD_HOURS old is passed on as current usage,
+  stamped with its own fetch time, minus windows that have since reset.
 - An explicit switch to a disabled account is refused, as a backstop.
 
 To switch to a disabled account on purpose, call cswap itself.
@@ -28,10 +34,12 @@ import os
 import re
 import subprocess
 import sys
+from datetime import datetime, timezone
 
 REAL = os.environ.get("CSWAP_REAL") or os.path.expanduser("~/.local/bin/cswap")
 INDEX = os.path.expanduser("~/.claude-swap-backup/sequence.json")
 LOCALRC = os.path.expanduser("~/.localrc")
+MAX_LAST_GOOD_HOURS = 12
 
 
 def shown_account():
@@ -84,6 +92,43 @@ def disabled_account(target):
     return None
 
 
+def parse_time(value):
+    try:
+        t = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def promote_last_good(row):
+    """Serve a recent lastGoodUsage as the row's usage when the live read failed."""
+    last_good = row.get("lastGoodUsage")
+    fetched = parse_time(row.get("lastGoodFetchedAt"))
+    if row.get("usageStatus") != "unavailable" or row.get("usage") or not isinstance(last_good, dict) or not fetched:
+        return
+    now = datetime.now(timezone.utc)
+    if (now - fetched).total_seconds() > MAX_LAST_GOOD_HOURS * 3600:
+        return
+
+    def current(window):
+        reset = parse_time(window.get("resetsAt")) if isinstance(window, dict) else None
+        return reset is None or reset > now
+
+    usage = {}
+    for key, value in last_good.items():
+        if isinstance(value, list):
+            kept = [w for w in value if current(w)]
+            if kept:
+                usage[key] = kept
+        elif current(value):
+            usage[key] = value
+    if not usage:
+        return
+    row["usage"] = usage
+    row["usageStatus"] = "ok"
+    row["usageFetchedAt"] = row["lastGoodFetchedAt"]
+
+
 def show_as_active(payload):
     """Mark the work account as the active one in a list payload, if it is there."""
     rows = [r for r in payload["accounts"] if isinstance(r, dict)]
@@ -99,6 +144,7 @@ def show_as_active(payload):
         return
     for r in rows:
         r["active"] = r is shown[0]
+    promote_last_good(shown[0])
     payload["activeAccountNumber"] = shown[0].get("number")
 
 
