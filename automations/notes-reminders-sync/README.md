@@ -61,7 +61,7 @@ Pay rent @remind                                  (no due date; @re works too)
 
 ### What to avoid in synced notes
 
-- **Checklists:** checklist lines are read correctly, but the Mac can't preserve them. The circle turns into a normal bullet the first time the Mac adds an ID or ✅ to that line. Ticking a box in Notes does *not* complete the reminder; complete it in Reminders or delete the line. Plain `-` lines work best.
+- **Checklists:** checklist lines sync like any other line, but their ticks don't. Notes gives scripts a checklist as a plain bullet list, without the ticked state, so neither the Mac nor the Shortcut can see it. Ticking a circle does *not* complete the reminder (complete it in Reminders or delete the line), and a completed reminder gets a ✅ in front of the text rather than a ticked circle.
 - **Tables, images, attachments:** the Mac rewrites the note's HTML and can't preserve them, so it skips notes that contain them (no IDs or ✅ get written there).
 - **Locked notes:** the Mac can't read them, so their lines look deleted and their reminders get completed.
 
