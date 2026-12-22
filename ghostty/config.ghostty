@@ -9,6 +9,9 @@ confirm-close-surface = false
 
 cursor-style-blink = false
 
+# Title and tabs share one row. `hidden` would disable tabs.
+macos-titlebar-style = tabs
+
 # A native selection (Shift+drag past tmux) goes straight to the system clipboard.
 copy-on-select = clipboard
 
