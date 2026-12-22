@@ -371,3 +371,17 @@ end
 
 hs.hotkey.bind({"ctrl", "alt", "cmd"}, "s", saveLayout)
 hs.hotkey.bind({"ctrl", "alt", "cmd"}, "l", chooseLayout)
+
+-- ctrl+alt+cmd+M: toggle whether the menu bar stays visible in native fullscreen, on
+-- all screens. Same setting as "Automatically hide and show the menu bar" in System
+-- Settings; the notification tells running apps to reread it.
+local function toggleFullscreenMenuBar()
+  local key = "AppleMenuBarVisibleInFullscreen"
+  local show = (hs.execute("/usr/bin/defaults read -g " .. key .. " 2>/dev/null") or ""):match("1") == nil
+  local _, ok = hs.execute("/usr/bin/defaults write -g " .. key .. " -bool " .. tostring(show))
+  if not ok then hs.alert.show("Cannot change the menu bar setting") return end
+  hs.distributednotifications.post("AppleInterfaceFullScreenMenuBarVisibilityChangedNotification")
+  hs.alert.show("Menu bar in fullscreen: " .. (show and "visible" or "hidden"))
+end
+
+hs.hotkey.bind({"ctrl", "alt", "cmd"}, "m", toggleFullscreenMenuBar)
