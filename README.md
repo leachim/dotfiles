@@ -47,6 +47,7 @@ sandbox settings: when the tracked copy has changed it prints the diff and asks 
 Run `script/update` to update an existing installation. It runs `script/link`, then
 updates each tool it finds installed (the `step` lines at the end of the script list
 them). Anything absent is skipped, so it is safe on every host.
+Only one run goes at a time: a second one waits until the first has finished.
 
 `script/update` only upgrades what is already installed. On macOS `script/install`
 also offers the Brewfile (`homebrew/install.sh`), so a formula or cask added there

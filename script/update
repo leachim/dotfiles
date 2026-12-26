@@ -8,6 +8,26 @@ set -e
 cd "$(dirname "$0")"/..
 . script/lib.sh
 
+# One run at a time: a second one, such as a manual run during the daily
+# automations/dotfiles-update, waits for the first to end. The lock is held on
+# fd 9 until this script exits, however it exits.
+wait_for_lock () {
+  local lock=$HOME/.local/state/dotfiles-update/lock try block
+  if command -v flock >/dev/null 2>&1; then
+    try="flock -n 9" block="flock 9"
+  elif command -v lockf >/dev/null 2>&1; then
+    try="lockf -s -t 0 9" block="lockf -s 9"
+  else
+    return 0
+  fi
+  mkdir -p "${lock%/*}"
+  exec 9>>"$lock"
+  $try 2>/dev/null && return
+  info "another update is running, waiting for it to finish (ctrl-c to cancel)"
+  $block || fail "could not lock $lock"
+}
+wait_for_lock
+
 # Run one update in a subshell under set -e and pipefail (so a failed download
 # piped into sh counts): a failing command ends that update but not the ones
 # after it. set -e is ignored inside if/&&/||, even when set
@@ -17,7 +37,8 @@ step () {
   local name=$1 rc
   shift
   set +e
-  ( set -e -o pipefail; "$@" )
+  # Without fd 9, or a process a step leaves running would keep the lock
+  ( set -e -o pipefail; "$@" ) 9>&-
   rc=$?
   set -e
   if [ "$rc" -ne 0 ]; then
