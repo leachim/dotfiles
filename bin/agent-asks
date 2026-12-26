@@ -1,0 +1,45 @@
+#!/bin/bash
+# List the agent sessions in tmux that are waiting on a decision from me:
+#   <name>|<folder>|<pane>|<what it is asking>
+# Prints nothing while every session is working. Exit 1 means nothing is waiting.
+#
+# Claude Code, codex and agy all draw a question or a permission prompt at the
+# bottom of their pane and keep redrawing a spinner line while they work, so the
+# pane text says whether a session is blocked. claude-state's files are not
+# enough on their own: a Claude session that asks a question and ends its turn
+# goes to "done", but reading the pane clears that back to idle, and agy and
+# codex write no state at all.
+#
+# A session blocked on a background shell ("waiting 5m on:") is working, not
+# waiting on me, so it is not listed.
+
+self=$(sed -n 1p "$HOME/.cache/claude-state/${CLAUDE_SESSION_ID:-none}" 2>/dev/null)
+
+tmux list-panes -a -F '#{pane_id}|#{pane_current_command}|#{pane_current_path}|#{pane_title}' 2>/dev/null |
+while IFS='|' read -r pane cmd dir title; do
+    case "$cmd" in watch|htop|less|vim|nvim|ssh) continue;; esac
+    [ "$pane" = "${AGENT_ASKS_SELF_PANE:-}" ] && continue
+
+    txt=$(tmux capture-pane -p -J -S -45 -t "$pane" 2>/dev/null |
+          grep -vE '^[[:space:]]*$|^[[:space:]]*[❯>│─━]|^[[:space:]]*⎿|^[[:space:]]*(Tip|└|※|-- INSERT --)|◷ waiting|cache [0-9]|esc to (interrupt|cycle)')
+    [ -n "$txt" ] || continue
+    tailtxt=$(printf '%s' "$txt" | tail -6)
+
+    # Redrawn while the agent is still thinking or running a tool.
+    printf '%s' "$tailtxt" | grep -qE '…[[:space:]]*\([0-9]+[sm]|· working$|Running command|[0-9]+/[0-9]+ steps|tool use$|(interrupt|esc) to' && continue
+
+    ask=""
+    if printf '%s' "$txt" | grep -qE 'Run this command\?|Do you want|^[[:space:]]*>?[[:space:]]*1\. Yes|Allow[^?]*\?'; then
+        ask=$(printf '%s' "$txt" | grep -E '^[[:space:]]*(cd |sbatch|srun|rm |git |python|bash )' | tail -2 | tr '\n' ' ')
+        ask="permission: ${ask:-see pane}"
+    else
+        last=$(printf '%s' "$txt" | grep -E '\?[[:space:]]*$' | tail -1)
+        # Only a question in the last few lines is still open.
+        [ -n "$last" ] && printf '%s' "$tailtxt" | grep -qF "$last" && ask="$last"
+    fi
+    [ -n "$ask" ] || continue
+
+    name=$(printf '%s' "$title" | sed 's/^[^A-Za-z0-9]*//;s/ *$//')
+    printf '%s|%s|%s|%s\n' "${name:-$cmd}" "${dir##*/}" "$pane" \
+        "$(printf '%s' "$ask" | sed 's/^ *//;s/  */ /g' | cut -c1-220)"
+done | sort -u | grep . || exit 1
