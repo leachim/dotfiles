@@ -25,11 +25,17 @@ while IFS='|' read -r pane cmd dir title; do
     [ -n "$txt" ] || continue
     tailtxt=$(printf '%s' "$txt" | tail -6)
 
-    # Redrawn while the agent is still thinking or running a tool.
-    printf '%s' "$tailtxt" | grep -qE '…[[:space:]]*\([0-9]+[sm]|· working$|Running command|[0-9]+/[0-9]+ steps|tool use$|(interrupt|esc) to' && continue
+    prompt=no
+    printf '%s' "$txt" | grep -qE 'Run this command\?|Do you want|^[[:space:]]*>?[[:space:]]*1\. Yes|Allow[^?]*\?|● needs you' && prompt=yes
+
+    # Redrawn while the agent is still thinking or running a tool. agy keeps
+    # "· tool use" in its status bar while it waits on a prompt, so a prompt
+    # that is already on screen wins over every busy marker.
+    [ $prompt = no ] && printf '%s' "$tailtxt" |
+        grep -qE '…[[:space:]]*\([0-9]+[sm]|· working$|Running command|[0-9]+/[0-9]+ steps|tool use$|(interrupt|esc) to' && continue
 
     ask=""
-    if printf '%s' "$txt" | grep -qE 'Run this command\?|Do you want|^[[:space:]]*>?[[:space:]]*1\. Yes|Allow[^?]*\?'; then
+    if [ $prompt = yes ]; then
         ask=$(printf '%s' "$txt" | grep -E '^[[:space:]]*(cd |sbatch|srun|rm |git |python|bash )' | tail -2 | tr '\n' ' ')
         ask="permission: ${ask:-see pane}"
     else
