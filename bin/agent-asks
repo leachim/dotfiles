@@ -33,9 +33,11 @@ while IFS='|' read -r pane cmd dir title; do
         ask=$(printf '%s' "$txt" | grep -E '^[[:space:]]*(cd |sbatch|srun|rm |git |python|bash )' | tail -2 | tr '\n' ' ')
         ask="permission: ${ask:-see pane}"
     else
-        last=$(printf '%s' "$txt" | grep -E '\?[[:space:]]*$' | tail -1)
+        # A question often wraps over two lines, so keep the line before it.
+        n=$(printf '%s' "$txt" | grep -nE '\?[[:space:]]*$' | tail -1 | cut -d: -f1)
+        last=$([ -n "$n" ] && printf '%s' "$txt" | sed -n "$((n>1?n-1:n)),${n}p" | tr '\n' ' ')
         # Only a question in the last few lines is still open.
-        [ -n "$last" ] && printf '%s' "$tailtxt" | grep -qF "$last" && ask="$last"
+        [ -n "$n" ] && printf '%s' "$txt" | sed -n "${n}p" | grep -qFf - <(printf '%s' "$tailtxt") && ask="$last"
     fi
     [ -n "$ask" ] || continue
 
