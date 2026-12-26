@@ -9,22 +9,23 @@ cd "$(dirname "$0")"/..
 . script/lib.sh
 
 # One run at a time: a second one, such as a manual run during the daily
-# automations/dotfiles-update, waits for the first to end. The lock is held on
-# fd 9 until this script exits, however it exits.
+# automations/dotfiles-update, waits for the first to end, but goes ahead after
+# 2 hours, as the first is then probably stuck. The lock is held on fd 9 until
+# this script exits, however it exits.
 wait_for_lock () {
   local lock=$HOME/.local/state/dotfiles-update/lock try block
   if command -v flock >/dev/null 2>&1; then
-    try="flock -n 9" block="flock 9"
+    try="flock -n 9" block="flock -w 7200 9"
   elif command -v lockf >/dev/null 2>&1; then
-    try="lockf -s -t 0 9" block="lockf -s 9"
+    try="lockf -s -t 0 9" block="lockf -s -t 7200 9"
   else
     return 0
   fi
   mkdir -p "${lock%/*}"
   exec 9>>"$lock"
   $try 2>/dev/null && return
-  info "another update is running, waiting for it to finish (ctrl-c to cancel)"
-  $block || fail "could not lock $lock"
+  info "another update is running, waiting up to 2 hours for it to finish (ctrl-c to cancel)"
+  $block || warn "the other update still holds the lock, going ahead without it"
 }
 wait_for_lock
 
