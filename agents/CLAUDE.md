@@ -80,6 +80,11 @@ Short debug and test runs that confirm code works may be submitted with `srun`/`
 without asking. Any job above 4 node-hours (nodes × requested wall clock) needs explicit
 confirmation from the user before submission.
 
+Temporary grant (given 2026-12-26, ends 2026-12-31 23:59, Daint only): this is my written
+confirmation for jobs above 4 node-hours, up to 5000 node-hours in total across all sessions,
+counting jobs already queued on 2026-12-26. Run `nh-budget <node-hours>` before each such
+submission; if it exits non-zero, do not submit and ask me. All other job rules still apply.
+
 Every job must be reproducible from files on disk, not from a Claude session.
 
 - The run must be driven by a config file written into the repo before submission
