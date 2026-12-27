@@ -385,3 +385,13 @@ local function toggleFullscreenMenuBar()
 end
 
 hs.hotkey.bind({"ctrl", "alt", "cmd"}, "m", toggleFullscreenMenuBar)
+
+-- The key left of 1 on ISO keyboards types ` and ~, as on a US keyboard, instead of
+-- § and ±. ANSI keyboards have no key with this code. Password fields, where macOS
+-- hides keystrokes from other apps, still get § and ±. Global, so that it is not
+-- garbage-collected.
+local isoSection, grave = 10, 50
+isoSectionTap = hs.eventtap.new({hs.eventtap.event.types.keyDown, hs.eventtap.event.types.keyUp}, function(e)
+  if e:getKeyCode() == isoSection then e:setKeyCode(grave) end
+  return false
+end):start()
