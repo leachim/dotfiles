@@ -342,9 +342,9 @@ def sync(notes, rems, state=None, now=None):
     lines = [l for n in notes for l in parse_note(n)]
     for n in notes:
         n["blocked"] = ("is locked" if n["protected"]
-                        else "has an attachment" if has_attachment(n)
                         else f"was edited in the last {QUIET_MINUTES} minutes"
                         if now - parse_time(n["modified"]) < quiet
+                        else "has an attachment" if has_attachment(n)
                         else n.get("bridge_error") or "wasn't read by the Shortcut" if n["lines"] is None else None)
         if n["lines"] is not None:
             n["old"] = [dict(l) for l in n["lines"]]
@@ -616,7 +616,7 @@ def warn(notes, shortcut_missing=False):
         notify(f"The Shortcut '{ns.NAME}' is missing, so notes aren't written. Run notes_shortcut.py install.")
         return
     for n in notes:
-        if n.get("bridge_error") and n["blocked"] == n["bridge_error"]:
+        if n["blocked"] and n["blocked"] in (n.get("bridge_error"), "has an attachment"):
             notify(f"'{n['name']}' isn't written: it {n['blocked']}")
 
 

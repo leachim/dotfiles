@@ -241,6 +241,12 @@ class WarnTest(unittest.TestCase):
         self.assertEqual(self.warned(self.broken(modified=NOW.isoformat())), [])    # still being edited
         self.assertEqual(self.warned(note("a", "[ ] T @re")), [])
 
+    def test_attachment_on_every_run(self):
+        for _ in range(2):
+            n = {**note("a", "[ ] T @re"), "attachments": 1}
+            self.assertEqual(self.warned(n), ["'a' isn't written: it has an attachment"])
+        self.assertEqual(self.warned({**n, "modified": NOW.isoformat()}), [])       # still being edited
+
     def test_content_that_cannot_be_converted(self):
         def with_html(old, new, body=None):
             n = note("a", "[ ] T @re", "x")
