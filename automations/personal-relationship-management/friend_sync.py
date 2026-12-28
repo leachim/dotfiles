@@ -28,7 +28,7 @@ Rules, per friend:
     the last few minutes), that friend's reminder is left exactly as it is.
 A note in the folder that doesn't contain ⟦people⟧ gets it as its last line; an existing one is
 left where it is. A note is only written when it must change.
-Problems that need you are shown as a macOS notification, once each, and written to the log.
+Problems that need you are shown as a macOS notification on every run, and written to the log.
 """
 
 from __future__ import annotations
@@ -705,8 +705,6 @@ def load_state(path: Path) -> dict:
     if not isinstance(s, dict):
         s = {}
     s.setdefault("friends", {})
-    s.setdefault("warnings", [])
-    s.setdefault("error", None)
     return s
 
 
@@ -723,9 +721,8 @@ def sync(cfg: Optional[Config] = None, dry_run: bool = False, backend=None,
          now: Optional[datetime] = None, force: bool = False) -> List[str]:
     """Run one sync pass. Returns the log lines (also passed to `log` as they happen).
 
-    Warnings (things that need you) are logged and shown as a notification once, when they first
-    appear; a dry run logs all current warnings. An error is logged every run and notified when it
-    differs from the previous run's, then re-raised.
+    Warnings (things that need you) and errors are logged and shown as a notification on every run;
+    a dry run only logs them. An error is re-raised.
     """
     cfg = cfg or Config()
     backend = backend or AppleBackend()
@@ -751,17 +748,14 @@ def sync(cfg: Optional[Config] = None, dry_run: bool = False, backend=None,
         emit(f"error: {error}")
         raise
     finally:
-        old = set(state["warnings"])
         for w in dict.fromkeys(warnings):
-            if dry_run or w not in old:
-                emit(f"warning: {w}")
-                if not dry_run:
-                    backend.notify(w)
-        if error and error != state["error"] and not dry_run:
-            backend.notify(f"Sync failed: {error}")
+            emit(f"warning: {w}")
+            if not dry_run:
+                backend.notify(w)
         if not dry_run:
-            save_state(cfg.state_path, {"friends": friends_state, "warnings": list(dict.fromkeys(warnings)),
-                                        "error": error})
+            if error:
+                backend.notify(f"Sync failed: {error}")
+            save_state(cfg.state_path, {"friends": friends_state})
     return lines
 
 

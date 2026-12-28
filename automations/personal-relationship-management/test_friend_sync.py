@@ -353,7 +353,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.due("Ben"), "2026-12-15")
         self.assertEqual(len(b.notifications), 2)
         self.run_sync()
-        self.assertEqual(len(b.notifications), 2)             # each problem is notified once
+        self.assertEqual(len(b.notifications), 4)             # each problem is notified every run
 
     def test_empty_frequency_stops_tracking(self):
         b = self.b
@@ -400,7 +400,7 @@ class SyncTest(unittest.TestCase):
         self.run_sync()
         self.run_sync()
         self.assertEqual(len(b.open_for("Anna")), 1)           # not taken for untracked
-        self.assertEqual(b.notifications, ["'Anna' needs a look"])
+        self.assertEqual(b.notifications, ["'Anna' needs a look"] * 2)
 
     def test_failed_reminder_update_is_retried(self):
         b = self.b
@@ -451,14 +451,14 @@ class SyncTest(unittest.TestCase):
         names = sorted(r["name"] for r in b.reminders.values())
         self.assertEqual(names, ["Get in touch with Anna Huber", "Get in touch with Anna Meier"])
 
-    def test_error_is_notified_once(self):
+    def test_error_is_notified_every_run(self):
         def boom(cfg):
             raise RuntimeError("Not authorized to send Apple events")
         self.b.read = boom
         for _ in range(2):
             with self.assertRaises(RuntimeError):
                 self.run_sync()
-        self.assertEqual(self.b.notifications, ["Sync failed: Not authorized to send Apple events"])
+        self.assertEqual(self.b.notifications, ["Sync failed: Not authorized to send Apple events"] * 2)
 
     def test_marker_added_once(self):
         b = self.b
@@ -503,7 +503,7 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(len(b.open_for("Anna")), 1)
         self.assertEqual(len(b.notifications), 1)
         self.run_sync()
-        self.assertEqual(len(b.notifications), 1)
+        self.assertEqual(len(b.notifications), 2)
 
     LINK = "shortcuts://run-shortcut?name=Open%20PRM%20note&input=text&text="
 

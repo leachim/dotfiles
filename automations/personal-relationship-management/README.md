@@ -98,7 +98,7 @@ Other options: `--notes-folder`, `--list`, `--title "Call {first}"` (`{name}` = 
 - **After writing, it reads the note back** and restores the old content if anything else changed. The content is saved in `~/Library/Application Support/friend-sync/pending/` until then. If a note can't be put right, a notification names the file, and nothing syncs until the note is fixed and the file deleted.
 - **It deletes at most 3 reminders, or half of them, in one run.** An empty PRM folder deletes nothing. If you really removed many friends at once, check with `--dry-run`, then run once with `--force`.
 - **It never creates the People list or the PRM folder.** If either is missing, the run is skipped.
-- **Problems that need you are shown as a macOS notification once, when they first appear, and logged.** A failing run is logged every hour; it is notified again only when the error changes. `--dry-run` lists every current problem.
+- **Problems that need you are shown as a macOS notification on every run, and logged,** until they are fixed. That includes a run that fails. `--dry-run` only lists them.
 - **A reminder update that fails is retried on the next run.**
 
 ## Tests
@@ -108,4 +108,4 @@ Other options: `--notes-folder`, `--list`, `--title "Call {first}"` (`{name}` = 
 ## Caveats
 
 - **The sync only runs while the Mac is on, awake and logged in.** A reminder you complete on your iPhone reopens, with the note updated, on the next run after iCloud syncs.
-- Due dates are remembered in `~/Library/Application Support/friend-sync/state.json`, along with the problems already notified. Deleting that file is safe: on the next run the notes win, and current problems are notified again.
+- Due dates are remembered in `~/Library/Application Support/friend-sync/state.json`. Deleting that file is safe: on the next run the notes win.
