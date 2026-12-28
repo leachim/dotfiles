@@ -129,7 +129,7 @@ launchctl bootout gui/$(id -u)/local.notes-reminders-sync                  # sto
 - A note is re-checked just before it's written, and skipped if it changed in the meantime.
 - Content being written is saved in `~/Library/Application Support/notes-reminders-sync/pending/` until the note has been compared. After a crash, the next run finishes the job. If a note can't be put right, a notification names the file, and nothing syncs until the note is fixed and the file deleted.
 - `state.json` in the same folder remembers which tasks were done at the last run.
-- You get a notification when a note can't be written because its title isn't unique, its content can't be converted (a list or tag inside a table, a tag in the title, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. Each problem is reported once, and again if it changes or comes back (`warned.json`). Locked notes and notes with attachments are only listed by `--dry-run`.
+- Every run shows a notification for each note that can't be written because its title isn't unique, its content can't be converted (a list or tag inside a table, a tag in the title, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. A note edited in the last 10 minutes isn't reported. Locked notes and notes with attachments are only listed by `--dry-run`.
 - If no marked notes are found, or the Todo list is missing, the run is skipped with a notification.
 - The script refuses to complete more than half of your open synced reminders in one run (it shows a notification instead).
 - It only completes or reopens reminders, never deletes them, so a mistake can be undone.

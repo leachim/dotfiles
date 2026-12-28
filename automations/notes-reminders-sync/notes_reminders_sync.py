@@ -60,7 +60,6 @@ CLEANUP_RATIO_MIN = 3      # ...once more than this many would be completed in o
 
 SUPPORT_DIR = os.path.expanduser("~/Library/Application Support/notes-reminders-sync")
 PENDING_DIR = "pending"    # in SUPPORT_DIR: notes being written; a file left here is a write that failed
-WARNED_FILE = "warned.json"  # in SUPPORT_DIR: {note id: problem} already notified about
 STATE_FILE = "state.json"  # in SUPPORT_DIR: {ID: done} as of the last run
 
 DRY_RUN = "--dry-run" in sys.argv
@@ -610,20 +609,13 @@ def recover():
 
 
 def warn(notes, shortcut_missing=False):
-    """Notify about each problem that keeps a note from being written: once, and again if it changes or comes back."""
-    known, problems = load_json(path(WARNED_FILE), {}), {}
+    """Notify, on every run, about each problem that keeps a note from being written."""
     if shortcut_missing:
-        problems["shortcut"] = f"The Shortcut '{ns.NAME}' is missing, so notes aren't written. Run notes_shortcut.py install."
+        notify(f"The Shortcut '{ns.NAME}' is missing, so notes aren't written. Run notes_shortcut.py install.")
+        return
     for n in notes:
-        if not shortcut_missing and n.get("bridge_error") and n["blocked"] == n["bridge_error"]:
-            problems[n["id"]] = f"'{n['name']}' isn't written: it {n['blocked']}"
-        elif n["blocked"] and n["id"] in known:         # e.g. just edited: can't tell yet
-            problems[n["id"]] = known[n["id"]]
-    for key, msg in problems.items():
-        if known.get(key) != msg:
-            notify(msg)
-    if problems != known and not DRY_RUN:
-        save_json(path(WARNED_FILE), problems)
+        if n.get("bridge_error") and n["blocked"] == n["bridge_error"]:
+            notify(f"'{n['name']}' isn't written: it {n['blocked']}")
 
 
 def main():
