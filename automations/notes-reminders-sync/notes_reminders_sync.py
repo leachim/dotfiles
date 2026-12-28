@@ -471,6 +471,7 @@ def sync(notes, rems, state=None, now=None):
         w = plan_write(n, new, tags, old)
         if not w:
             log.append(f"wait: '{n['name']}' has no title line")
+            notify(f"'{n['name']}' isn't written: it has no title line")
             rem_bodies.pop(n["id"], None)
             note_state.pop(n["id"], None)
             continue
@@ -616,7 +617,7 @@ def warn(notes, shortcut_missing=False):
         notify(f"The Shortcut '{ns.NAME}' is missing, so notes aren't written. Run notes_shortcut.py install.")
         return
     for n in notes:
-        if n["blocked"] and n["blocked"] in (n.get("bridge_error"), "has an attachment"):
+        if n["blocked"] and n["blocked"] in (n.get("bridge_error"), "has an attachment", "is locked"):
             notify(f"'{n['name']}' isn't written: it {n['blocked']}")
 
 
@@ -671,4 +672,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        notify(f"Sync failed: {str(e) or type(e).__name__}")
+        raise

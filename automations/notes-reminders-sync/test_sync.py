@@ -247,6 +247,15 @@ class WarnTest(unittest.TestCase):
             self.assertEqual(self.warned(n), ["'a' isn't written: it has an attachment"])
         self.assertEqual(self.warned({**n, "modified": NOW.isoformat()}), [])       # still being edited
 
+    def test_locked_and_untitled(self):
+        for _ in range(2):
+            self.assertEqual(self.warned({**note("a", "[ ] T @re"), "protected": True, "body": None}), ["'a' isn't written: it is locked"])
+        self.sent.clear()
+        n = note("a", "[ ] T @re")
+        n["body"] = n["body"].replace("<h1>a</h1>", "<ul>\n<li>a</li>\n</ul>")
+        self.assertEqual(nrs.sync([n], [rem("r", "T")], {}, NOW)["writes"], [])
+        self.assertEqual(self.sent, ["'a' isn't written: it has no title line"])
+
     def test_content_that_cannot_be_converted(self):
         def with_html(old, new, body=None):
             n = note("a", "[ ] T @re", "x")
