@@ -1,27 +1,45 @@
 #!/usr/bin/env python3
-"""Tests for the planning step: /usr/bin/python3 automations/notes-reminders-sync/test_sync.py"""
+"""Tests without Notes or Reminders: /usr/bin/python3 automations/notes-reminders-sync/test_sync.py"""
 import copy
 import hashlib
+import html
+import os
 import re
+import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 
+import notes_markdown as nm
 import notes_reminders_sync as nrs
 
 NOW = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
 OLD = (NOW - timedelta(days=1)).isoformat()
+MARKS = {"[ ] ": "◦", "[x] ": "✓", "- ": "⁃"}
 
 nrs.notify = lambda msg: None
+nrs.time.sleep = lambda s: None
 
 
 def h(title):
     return hashlib.md5(title.encode()).hexdigest()[:nrs.HASH_LEN]
 
 
+def content(lines):
+    """(HTML below the title, Body) as Notes gives them; "[ ] x" is a checklist line, "- x" a dashed one."""
+    out, body = "", []
+    for l in lines:
+        mark = next((k for k in MARKS if l.startswith(k)), None)
+        text = l[len(mark):] if mark else l
+        esc = html.escape(text, quote=False).replace(";", "") or "<br>"
+        out += f"<ul>\n<li>{esc}</li>\n</ul>\n" if mark else f"<div>{esc}</div>\n"
+        body.append(f"\t{MARKS[mark]}\t{text}" if mark else text)
+    return out, "\n".join(body)
+
+
 def note(nid, *lines, modified=OLD):
-    body = "<div>Tasks</div>" + "".join(f"<div>{l}</div>" for l in lines) + f"<div>{nrs.MARKER}</div>"
+    out, body = content([*lines, nrs.MARKER])
     return {"id": nid, "name": nid, "folder": "Notes", "protected": False, "modified": modified,
-            "body": body, "attachments": 0}
+            "body": f"<h1>{nid}</h1>\n" + out, "attachments": 0, "bridge": (body, "")}
 
 
 def rem(rid, title, token="", details="", completed=False, created=OLD):
@@ -29,29 +47,43 @@ def rem(rid, title, token="", details="", completed=False, created=OLD):
     return {"id": rid, "name": title, "body": body, "completed": completed, "created": created}
 
 
-def run(notes, rems, now=NOW):
-    """Plan on copies, apply the plan to notes/rems in place, return the plan."""
-    writes, bodies, complete, log = nrs.sync(copy.deepcopy(notes), copy.deepcopy(rems), now)
+def shown(w):
+    """The lines a write puts into the note, in the notation of note()."""
+    out = []
+    for kind, depth, mark, runs in w["want"]:
+        out.append({"◦": "[ ] ", "✓": "[x] ", "⁃": "- "}.get(mark, "") + "".join(t for t, f, u in runs))
+    return out
+
+
+def run(notes, rems, state=None, now=NOW):
+    """Plan on copies, apply the plan to notes/rems/state in place, return the plan."""
+    state = {} if state is None else state
+    p = nrs.sync(copy.deepcopy(notes), copy.deepcopy(rems), dict(state), now)
     by_id = {r["id"]: r for r in rems}
-    for w in writes:
+    state.clear()
+    state.update(p["state"])
+    for w in p["writes"]:
         n = next(n for n in notes if n["id"] == w["id"])
-        n["body"] = w["body"]
-        for rid, b in bodies.get(w["id"], {}).items():
+        out, body = content(shown(w))
+        n["body"], n["bridge"] = w["head"] + "\n" + out, (body, "")
+        for rid, b in p["bodies"].get(w["id"], {}).items():
             by_id[rid]["body"] = b
-    for rid in complete:
-        by_id[rid]["completed"] = True
-    return writes, bodies, complete
+        state.update(p["note_state"].get(w["id"], {}))
+    for rid, done in p["completed"].items():
+        by_id[rid]["completed"] = done
+    return p
 
 
 class SyncTest(unittest.TestCase):
     def fixture(self):
         notes = [
             note("a",
-                 "- New task @Dec 12 details",                 # stamped
-                 "Done elsewhere @remind ⟦de00000a⟧",          # reminder completed -> ✅
-                 "✅ Reopened @remind ⟦de00000b⟧",             # reminder reopened -> un-✅
+                 "[ ] New task @Dec 12 details",               # stamped
+                 "[ ] Done elsewhere @remind ⟦de00000a⟧",      # reminder completed -> ticked
+                 "✅ Reopened @remind ⟦de00000b⟧",             # reminder open, nothing known -> un-✅
                  "Copied @remind ⟦de00000c⟧",
                  "Copied again @remind ⟦de00000c⟧",            # duplicate ID stripped
+                 "Plain done @remind ⟦de00000f⟧",              # reminder completed -> ✅
                  "Not a task"),
             note("b", "Fresh @remind", modified=NOW.isoformat()),   # inside the quiet period
         ]
@@ -63,102 +95,253 @@ class SyncTest(unittest.TestCase):
             rem("r5", "Line deleted", "de00000d"),
             rem("r6", "Fresh"),
             rem("r7", "Too young", created=NOW.isoformat()),
+            rem("r9", "Plain done", "de00000f", completed=True),
             {"id": "r8", "name": "Not synced", "body": "⟦something else⟧", "completed": False, "created": OLD},
         ]
-        return notes, rems
+        return notes, rems, {}
 
     def test_first_run_acts(self):
-        notes, rems = self.fixture()
-        writes, bodies, complete = run(notes, rems)
-        self.assertEqual([w["id"] for w in writes], ["a"])
-        self.assertEqual(list(bodies["a"]), ["r1"])
-        self.assertEqual(complete, ["r5"])
-        body = notes[0]["body"]
-        m = re.search(r"New task @Dec 12 details ⟦(de[0-9a-f]{6})⟧</div>", body)   # NOW is in December
+        notes, rems, state = self.fixture()
+        p = run(notes, rems, state)
+        self.assertEqual([w["id"] for w in p["writes"]], ["a"])
+        self.assertEqual(list(p["bodies"]["a"]), ["r1"])
+        self.assertEqual(p["completed"], {"r5": True})
+        lines = shown(p["writes"][0])
+        m = re.fullmatch(r"\[ \] New task @Dec 12 details ⟦(de[0-9a-f]{6})⟧", lines[0])
         self.assertTrue(m)
         self.assertEqual(rems[0]["body"], f"details\n⟦{m.group(1)}|{h('New task')}⟧")
-        self.assertIn("<div>✅ Done elsewhere", body)
-        self.assertIn("<div>Reopened", body)
-        self.assertEqual(body.count("⟦de00000c⟧"), 1)
+        self.assertEqual(lines[1:], ["[x] Done elsewhere @remind ⟦de00000a⟧", "Reopened @remind ⟦de00000b⟧",
+                                     "Copied @remind ⟦de00000c⟧", "Copied again @remind",
+                                     "✅ Plain done @remind ⟦de00000f⟧", "Not a task", "", "", "⟦todo⟧"])
 
     def test_second_run_changes_nothing(self):
-        notes, rems = self.fixture()
-        run(notes, rems)
-        self.assertEqual(run(notes, rems), ([], {}, []))
+        notes, rems, state = self.fixture()
+        run(notes, rems, state)
+        p = run(notes, rems, state)
+        self.assertEqual((p["writes"], p["bodies"], p["completed"]), ([], {}, {}))
 
     def test_time_passing_makes_pending_work_eligible(self):
-        notes, rems = self.fixture()
-        run(notes, rems)
-        later = NOW + timedelta(hours=1)
-        writes, bodies, complete = run(notes, rems, later)
-        self.assertEqual([w["id"] for w in writes], ["b"])     # quiet period over
-        self.assertEqual(list(bodies["b"]), ["r6"])
-        self.assertEqual(complete, ["r7"])                     # grace period over, no line
-        self.assertEqual(run(notes, rems, later), ([], {}, []))
+        notes, rems, state = self.fixture()
+        run(notes, rems, state)
+        p = run(notes, rems, state, NOW + timedelta(hours=1))
+        self.assertEqual([w["id"] for w in p["writes"]], ["b"])
+        self.assertEqual(list(p["bodies"]["b"]), ["r6"])
+        self.assertEqual(p["completed"], {"r7": True})
+
+    def test_whichever_side_changed_last_wins(self):
+        for line, completed, known, want_completed, want_line in (
+                ("[x] T @re ⟦de00000a⟧", False, None, True, None),           # ticked in the note
+                ("[x] T @re ⟦de00000a⟧", False, False, True, None),
+                ("[x] T @re ⟦de00000a⟧", False, True, None, "[ ] T @re ⟦de00000a⟧"),   # reopened in Reminders
+                ("[ ] T @re ⟦de00000a⟧", True, None, None, "[x] T @re ⟦de00000a⟧"),
+                ("[ ] T @re ⟦de00000a⟧", True, False, None, "[x] T @re ⟦de00000a⟧"),
+                ("[ ] T @re ⟦de00000a⟧", True, True, False, None)):          # unticked in the note
+            with self.subTest(line=line, completed=completed, known=known):
+                notes, rems = [note("a", line)], [rem("r", "T", "de00000a", completed=completed)]
+                state = {} if known is None else {"de00000a": known}
+                p = run(notes, rems, state)
+                self.assertEqual(p["completed"], {} if want_completed is None else {"r": want_completed})
+                self.assertEqual([shown(w)[0] for w in p["writes"]], [want_line] if want_line else [])
+                p = run(notes, rems, state)
+                self.assertEqual((p["writes"], p["completed"]), ([], {}))
+
+    def test_new_line_already_ticked_is_stamped_and_completed(self):
+        notes, rems = [note("a", "[x] T @re")], [rem("r", "T")]
+        p = run(notes, rems)
+        self.assertRegex(shown(p["writes"][0])[0], r"^\[x\] T @re ⟦de[0-9a-f]{6}⟧$")
+        self.assertEqual(p["completed"], {"r": True})
+
+    def test_unreadable_note_is_left_alone_and_completes_nothing(self):
+        n = note("a", "[ ] T @re ⟦de00000a⟧", "[x] U @re ⟦de00000b⟧", "New @re")
+        del n["bridge"]
+        n["bridge_error"] = "gave no answer"
+        rems = [rem("r", "T", "de00000a", completed=True), rem("u", "U", "de00000b"), rem("n", "New")]
+        state = {"de00000b": True}
+        p = run([n], rems, state)
+        self.assertEqual((p["writes"], p["completed"], state), ([], {}, {"de00000b": True}))
+        self.assertIn("wait: 'a' gave no answer, will ✅ 'T' later", p["log"])
+
+    def test_empty_lines_above_a_tag_do_not_pile_up(self):
+        n = note("a", "[ ] T @re ⟦de00000a⟧", "", "")
+        n["body"] += "<div><br></div>\n<div><br></div>\n<div><br></div>\n"
+        n["bridge"] = (n["bridge"][0] + "\n\n\n#todo", "")
+        w = nrs.sync([n], [rem("r", "T", "de00000a", completed=True)], {}, NOW)["writes"][0]
+        self.assertEqual((shown(w), w["tags"]), (["[x] T @re ⟦de00000a⟧", "", "", "⟦todo⟧"], ["#todo"]))
 
     def test_open_reminder_wins_over_completed_one_with_same_title(self):
-        notes = [note("a", "Pay rent @remind")]
-        rems = [rem("old", "Pay rent", completed=True), rem("new", "Pay rent")]
-        _, bodies, complete = run(notes, rems)
-        self.assertEqual(list(bodies["a"]), ["new"])
-        self.assertEqual(complete, [])
-        self.assertNotIn("✅", notes[0]["body"])
-
-    def test_marker_goes_to_the_end_with_two_empty_lines_above(self):
-        head = '<div><b><span style="font-size: 24px">T</span></b><br></div>\n<ul class="Apple-dash-list">\n<li>a @remind</li>\n</ul>'
-        tail = "\n<div><br></div>\n<div><br></div>\n<div>⟦todo⟧<br></div>"
-        messy = (head + "\n<div><br></div>\n<div>⟦todo⟧<br></div>\n<div>below</div>\n<div><br><br></div>"
-                 "\n<div><font face=\"Courier\"><tt>&nbsp;<br></tt></font></div>\n<div><br></div>\n")
-        self.assertEqual(nrs.place_marker(messy), head + "\n<div><br></div>\n<div>below</div>" + tail)
-        self.assertEqual(nrs.place_marker(head + "<div>⟦todo⟧<br></div>"), head + tail)
-        self.assertEqual(nrs.place_marker(head + tail), head + tail)
-        inline = head + "<div>notes ⟦todo⟧</div>\n<div><br></div>"
-        self.assertEqual(nrs.place_marker(inline), inline)
-
-    def test_layout_alone_is_not_rewritten(self):
-        notes = [note("a", "Task @remind ⟦de00000a⟧", "", "")]
-        self.assertEqual(run(notes, [rem("r", "Task", "de00000a")]), ([], {}, []))
-
-    def test_duplicate_id_is_stripped_when_notes_split_it_into_font_runs(self):
-        tok = '<font face="AppleSymbols">⟦</font>de00000c<font face="AppleSymbols">⟧</font><br>'
-        notes = [note("a", "Copied @remind " + tok, "Copied again @remind " + tok)]
-        rems = [rem("r", "Copied", "de00000c")]
-        writes, _, _ = run(notes, rems)
-        self.assertEqual(len(writes), 1)
-        self.assertEqual(nrs.text_of(notes[0]["body"]).count("⟦de00000c⟧"), 1)
-        self.assertIn("<div>Copied again @remind<br></div>", notes[0]["body"])
-
-    def test_trailing_breaks_in_list_items_are_dropped(self):
-        f = '<font face="AppleSymbols">'
-        body = ('<ul>\n<li>a @remind ' + f + '⟦</font>de00000a' + f + '⟧</font><br></li>\n'
-                '<li>soft<br>break<span><br></span><br></li>\n<li><br></li>\n</ul>\n<div>para<br></div>')
-        self.assertEqual(nrs.trim_items(body),
-                         '<ul>\n<li>a @remind ' + f + '⟦</font>de00000a' + f + '⟧</font></li>\n'
-                         '<li>soft<br>break<span></span></li>\n<li><br></li>\n</ul>\n<div>para<br></div>')
-
-    def test_bracket_font_runs_are_unwrapped(self):
-        body = ('<li>a @remind <font face="AppleSymbols"><span style="font-size: 12px">⟦</span></font>de00000a'
-                '<font face="AppleSymbols">⟧</font><br></li><div><font face="Courier"><tt>x</tt></font></div>')
-        self.assertEqual(nrs.plain_brackets(body),
-                         '<li>a @remind ⟦de00000a⟧<br></li><div><font face="Courier"><tt>x</tt></font></div>')
-
-    def test_id_goes_into_the_style_run_of_the_text(self):
-        mono = ('<font face="Courier"><tt>- Task @remind</tt></font>'
-                '<font face="Courier"><span style="font-size: 13px"><tt><br></tt></span></font>')
-        self.assertEqual(nrs.add_token(mono, "de00000a"),
-                         '<font face="Courier"><tt>- Task @remind ⟦de00000a⟧</tt></font>'
-                         '<font face="Courier"><span style="font-size: 13px"><tt><br></tt></span></font>')
-        self.assertEqual(nrs.add_token("Task @remind <br>", "de00000a"), "Task @remind ⟦de00000a⟧ <br>")
+        p = run([note("a", "[ ] Pay rent @remind")], [rem("old", "Pay rent", completed=True), rem("new", "Pay rent")])
+        self.assertEqual(list(p["bodies"]["a"]), ["new"])
+        self.assertEqual(p["completed"], {})
+        self.assertTrue(shown(p["writes"][0])[0].startswith("[ ] "))
 
     def test_blocked_note_says_why_a_tick_is_pending(self):
         n = note("a", "Task @remind ⟦de00000a⟧")
         n["attachments"] = 1
-        writes, _, _, log = nrs.sync([n], [rem("r", "Task", "de00000a", completed=True)], NOW)
-        self.assertEqual(writes, [])
-        self.assertEqual(log, ["wait: 'a' has an attachment, will ✅ 'Task' later"])
+        del n["bridge"]
+        p = nrs.sync([n], [rem("r", "Task", "de00000a", completed=True)], {}, NOW)
+        self.assertEqual(p["writes"], [])
+        self.assertEqual(p["log"], ["wait: 'a' has an attachment, will ✅ 'Task' later"])
+
+    def test_tables_do_not_count_as_attachments(self):
+        table = "<div><object><table><tbody><tr><td><div>c</div></td></tr></tbody></table></object><br></div>\n"
+        for attachments, writes in ((1, 1), (2, 0)):
+            n = note("a", "[ ] Task @remind")
+            n["body"] = n["body"].replace("<ul>", table + "<ul>", 1)
+            n["bridge"], n["attachments"] = ("c\n" + n["bridge"][0], ""), attachments
+            self.assertEqual(len(nrs.sync([n], [rem("r", "Task")], {}, NOW)["writes"]), writes)
 
     def test_title_hash_matches_the_shortcut(self):
         self.assertIn("a89eb2cc3c", nrs.title_hashes("Test task"))     # the value the README has you check
+
+
+class FakeNotes:
+    """One note; append() succeeds, fails, or garbles, in the given order."""
+    def __init__(self, n, outcomes):
+        self.n, self.outcomes = n, list(outcomes)
+
+    def clear_note(self, nid, expected, head):
+        if expected and expected != self.n["modified"]:
+            return "changed since read"
+        self.n["body"], self.n["bridge"] = head, ("", "")
+        return "ok"
+
+    def append(self, title, blocks):
+        o = self.outcomes.pop(0)
+        if o == "fail":
+            raise nrs.ShortcutError("no answer")
+        lines = [re.sub(r"\\(.)", r"\1", l.rstrip()) for b in blocks for l in b.split("\n")]
+        out, body = content([l[2:] if l.startswith("- [") else l for l in (lines if o == "ok" else lines[1:])])
+        self.n["body"] += "\n" + out
+        self.n["bridge"] = (body, "")
+
+
+class WriteTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        nrs.SUPPORT_DIR = self.dir.name
+        self.n = note("a", "[ ] T @re ⟦de00000a⟧", "[x] Other")
+        self.before = self.n["bridge"][0]
+        self.w = nrs.sync([copy.deepcopy(self.n)], [rem("r", "T", "de00000a", completed=True)], {}, NOW)["writes"][0]
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def use(self, *outcomes):
+        f = FakeNotes(self.n, outcomes)
+        nrs.clear_note, nrs.note_html = f.clear_note, lambda nid: self.n["body"]
+        nrs.ns.append, nrs.ns.read_note = f.append, lambda title: self.n["bridge"]
+
+    def pending(self):
+        d = nrs.path(nrs.PENDING_DIR)
+        return os.listdir(d) if os.path.isdir(d) else []
+
+    def test_write(self):
+        self.use("ok")
+        self.assertEqual(nrs.write_note(self.w), "ok")
+        self.assertIn("✓\tT @re", self.n["bridge"][0])
+        self.assertEqual(self.pending(), [])
+
+    def test_note_edited_meanwhile_is_not_touched(self):
+        self.use()
+        self.n["modified"] = NOW.isoformat()
+        self.assertEqual(nrs.write_note(self.w), "changed since read")
+        self.assertEqual((self.n["bridge"][0], self.pending()), (self.before, []))
+
+    def test_wrong_result_is_rolled_back(self):
+        for first in ("fail", "garble"):
+            with self.subTest(first):
+                self.tearDown()
+                self.setUp()
+                self.use(first, "ok")
+                self.assertTrue(nrs.write_note(self.w).startswith("restored, not updated"))
+                self.assertEqual((self.n["bridge"][0].split("\n")[:2], self.pending()), (self.before.split("\n")[:2], []))
+
+    def test_failed_rollback_is_recovered_by_the_next_run(self):
+        self.use("fail", "fail")
+        self.assertTrue(nrs.write_note(self.w).startswith("NOT RESTORED"))
+        self.assertEqual(len(self.pending()), 1)
+        self.use("fail")
+        self.assertFalse(nrs.recover())
+        self.use("ok")
+        self.assertTrue(nrs.recover())
+        self.assertEqual((self.n["bridge"][0].split("\n")[:2], self.pending()), (self.before.split("\n")[:2], []))
+
+    def test_recovery_does_not_take_a_note_with_only_a_table_for_empty(self):
+        self.use("fail", "fail")
+        nrs.write_note(self.w)
+        self.n["body"] = "<h1>a</h1>\n<div><object><table><tbody><tr><td><div>c</div></td></tr></tbody></table></object><br></div>"
+        self.n["bridge"] = ("c", "")
+        self.use()                                      # any append would raise
+        self.assertFalse(nrs.recover())
+
+    def test_recovery_never_overwrites_other_content(self):
+        self.use("fail", "fail")
+        nrs.write_note(self.w)
+        out, body = content(["typed since"])
+        self.n["body"] += out
+        self.n["bridge"] = (body, "")
+        self.use()
+        self.assertFalse(nrs.recover())
+        self.assertEqual((self.n["bridge"][0], len(self.pending())), ("typed since", 1))
+
+
+class MarkdownTest(unittest.TestCase):
+    def md(self, html_body, body, md=""):
+        lines, tags = nm.settle(nm.read("<div>T</div>\n" + html_body, body, md)[1])
+        return nm.blocks(lines), tags
+
+    def test_typed_symbols_are_escaped(self):
+        self.assertEqual(self.md("<div># a *b* &ltc&gt &ampamp; ==d==</div>", "# a *b* <c> &amp; ==d=="),
+                         (["\\# a \\*b\\* \\<c\\> \\&amp\\; \\=&#8203;\\=d\\=&#8203;\\=  "], []))
+
+    def test_list_marks_ticks_and_nesting(self):
+        self.assertEqual(self.md("<ul>\n<li>a<br></li>\n<ul>\n<li>b</li>\n</ul>\n<li>c</li>\n</ul>", "◦\ta\n\t✓\tb\n\t⁃\t\t⁃\tc"),
+                         (["- [ ] a  \n    - [x] b  \n- c  "], []))
+
+    def test_text_right_after_a_list_is_appended_separately(self):
+        self.assertEqual(self.md("<ul>\n<li>a</li>\n</ul>\n<div>b</div>", "◦\ta\nb"), (["- [ ] a  ", "b  "], []))
+
+    def test_quotes_come_from_the_export_and_a_typed_sign_does_not_count(self):
+        self.assertEqual(self.md("<div>q</div>\n<div><br></div>\n<div>&gt t</div>", "q\n\n> t", "> q  \n  \n> t  "),
+                         (["> q  \n  \n\\> t  "], []))
+
+    def test_mail_addresses_become_links(self):
+        self.assertEqual(self.md("<div>to a@b.de now</div>", "to a@b.de now"), (["to [a\\@b\\.de](mailto:a@b.de) now  "], []))
+
+    def test_underline_and_colour_are_dropped_and_other_formats_kept(self):
+        self.assertEqual(self.md('<div><u>a</u> <font color="#FF0000">b</font> <b>c</b> <i>d</i> <a href="https://e.de/f">g</a></div>', "a b c d g"),
+                         (["a b **c** *d* [g](https://e.de/f)  "], []))
+
+    def test_tags(self):
+        self.assertEqual(self.md("<div>x <br> y</div>\n<div><br></div>\n<div>⟦todo⟧ <br></div>\n<div><b><br></b> </div>",
+                                 "x #one y\n\n⟦todo⟧ #todo\n#two "),
+                         (["x \\#one y  \n  \n⟦todo⟧  "], ["#one", "#todo", "#two"]))
+
+    def test_first_line_with_only_a_tag(self):
+        self.assertEqual(nm.read("<div>T</div><div><br></div><div><br></div><div>x</div>", "#one\nx", "")[0], 1)
+
+    def test_table_with_everything_a_cell_can_hold(self):
+        cell = "<td><div>{}</div>\n</td>".format
+        t = ("<div><object><table>\n<tbody>\n<tr>" + cell("<b>a|b</b>") + "<td><br></td></tr>\n<tr>" + cell("x</div>\n<div>y")
+             + cell('<a href="https://e.com/p">z</a>') + "</tr>\n</tbody>\n</table></object><br></div>\n")
+        self.assertEqual(self.md("<div>s</div>\n" + t + "<div>e</div>", "s\na|b\t\nx\ny\tz\ne"),
+                         (["s  ", "\n| **a\\|b** | &nbsp; |\n| - | - |\n| x&#10;y | [z](https://e.com/p) |", "e  "], []))
+
+    def test_empty_lines_beside_a_table_are_kept(self):
+        t = "<div><object><table><tbody><tr><td><div>c</div></td></tr></tbody></table></object><br></div>\n"
+        gap = "<div><br></div>\n"
+        self.assertEqual(self.md("<div>s</div>\n" + gap * 2 + t + gap * 2 + "<div>e</div>", "s\n\n\nc\n\n\ne"),
+                         (["s  \n  \n&nbsp;  \n\n| c |\n| - |", "&nbsp;  \n  \ne  "], []))
+
+    def test_table_of_empty_cells_at_the_end(self):
+        t = "<div><object><table><tbody><tr><td><br></td><td><br></td></tr></tbody></table></object><br></div>"
+        self.assertEqual(self.md("<div>s</div>\n" + t, "s\n\t\n"), (["s  ", "\n| &nbsp; | &nbsp; |\n| - | - |"], []))
+
+    def test_what_does_not_fit_together_is_refused(self):
+        with self.assertRaises(nm.Unsupported):
+            self.md("<div>a</div>", "b")
+        with self.assertRaises(nm.Unsupported):
+            self.md("<div>a</div><div>b</div>", "a")
 
 
 if __name__ == "__main__":

@@ -11,33 +11,42 @@ and does everything that needs to write into Notes, plus cleanup:
                  appended to the matching note line, and the reminder's key becomes
                  ⟦de3fa1b2|hhhhhhhhhh⟧. Keeping the hash lets the iPhone still find the reminder
                  by title until the stamped note has synced back.
-  2. Completed:  reminder completed in Reminders  -> prefix the line with ✅
-                 reminder un-completed             -> remove the ✅
+  2. Completed:  a reminder and its line get the same state. A checklist line is ticked, any other
+                 line gets a ✅ in front. When they differ, the one that changed since the last run wins.
   3. Deleted:    reminder whose line no longer exists -> mark reminder completed
   4. Duplicates: a token that appears on two lines (copy/paste) is stripped from
                  the second line, which then becomes a new reminder.
+
+A note is written by clearing it below its title and appending it again as Markdown (notes_markdown.py)
+through a Shortcut (notes_shortcut.py), since AppleScript turns checklists into plain bullets.
+Its content is saved in PENDING_DIR until the result has been read back and compared.
 
 Usage:
   python3 notes_reminders_sync.py --dry-run   # show what would happen, change nothing
   python3 notes_reminders_sync.py             # do it
   python3 notes_reminders_sync.py --print-regex
 
-No third-party dependencies; talks to Notes/Reminders via osascript (JXA).
+No third-party dependencies; talks to Notes/Reminders via osascript (JXA) and shortcuts.
 """
 import hashlib
 import html
 import json
+import os
 import re
 import secrets
 import subprocess
 import sys
+import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
+import notes_markdown as nm
+import notes_shortcut as ns
+from notes_shortcut import ShortcutError
+
 # ---------------------------------------------------------------- config ----
 MARKER = "⟦todo⟧"          # plain-text marker in a note = sync this note (must match the Shortcut)
-# Real Notes tags (#todo) are invisible to scripts and lost when a script rewrites a note,
-# so both sides select notes by this marker; the Shortcut re-adds the #todo tag.
+# Real Notes tags (#todo) are invisible to AppleScript, so both sides select notes by this marker.
 REMINDER_LIST = "Todo"     # only reminders in this Reminders list are touched
 HASH_LEN = 10              # title hash length in reminder keys (first N hex of MD5); must match the Shortcut
 # Folder names of "Recently Deleted" (localized); notes in there are ignored.
@@ -48,6 +57,10 @@ GRACE_MINUTES = 15         # don't clean up reminders created in the last N minu
 MAX_CLEANUP_RATIO = 0.5    # refuse to complete more than this share of open synced reminders...
 CLEANUP_RATIO_MIN = 3      # ...once more than this many would be completed in one run
 # ----------------------------------------------------------------------------
+
+SUPPORT_DIR = os.path.expanduser("~/Library/Application Support/notes-reminders-sync")
+PENDING_DIR = "pending"    # in SUPPORT_DIR: notes being written; a file left here is a write that failed
+STATE_FILE = "state.json"  # in SUPPORT_DIR: {ID: done} as of the last run
 
 DRY_RUN = "--dry-run" in sys.argv
 
@@ -78,23 +91,8 @@ KEY_RE = re.compile(rf"⟦({ID})?\|([0-9a-f]{{{HASH_LEN}}})⟧", re.I)
 # One "line" in Notes HTML = the content of a <div> or <li>, up to the next block tag.
 ELEM_RE = re.compile(
     r"<(?:div|li)\b[^>]*>((?:(?!<(?:div|li|ul|ol)\b|</(?:div|li)>).)*)", re.I | re.S)
-SP = r"(?:\s|&nbsp;|\u00a0)"
-LEAD_RE = re.compile(r"(?:<[^>]+>|&[#\w]+;|[^\w✅<&])*")
-# Notes wraps the brackets of an ID in their own <font> runs, so tags may sit between the parts.
-TAGS = r"(?:<[^>]+>)*"
-TOKEN_HTML_RE = re.compile(
-    rf"{SP}*{TAGS}(?:⟦|&#10214;|&#x27e6;){TAGS}{ID}{TAGS}(?:⟧|&#10215;|&#x27e7;)(?:</[^>]+>)*", re.I)
-CHECK_HTML_RE = re.compile(rf"✅{SP}*")
-# A <div> without nested divs, and a run of empty ones (only breaks, spaces, inline tags) at the end.
-DIV_RE = re.compile(r"<div\b[^>]*>((?:(?!</?div\b).)*)</div>", re.I | re.S)
-INLINE = r"</?(?:b|i|u|tt|font|span)\b[^>]*>"
-ITEM_RE = re.compile(r"(<li\b[^>]*>)((?:(?!</?li\b).)*)(</li>)", re.I | re.S)
-ITEM_TAIL_RE = re.compile(rf"(?:<[^>]+>|{SP})*$")
-BR_RE = re.compile(r"<br\s*/?>", re.I)
-# Notes exports ⟦ and ⟧ in a fallback-font run; written back, that run gets a fixed font and size.
-SYMBOL_RUN_RE = re.compile(
-    r'<font face="AppleSymbols">(?:<span style="font-size: \d+px">)?([^<]*)(?:</span>)?</font>', re.I)
-EMPTY_TAIL_RE = re.compile(rf"(?:\s*<div\b[^>]*>(?:{SP}|<br\s*/?>|{INLINE})*</div>)*\s*$", re.I)
+TOKEN_RE = re.compile(rf"[ \u00a0]*⟦{ID}⟧", re.I)
+LEAD_RE = re.compile(r"[^\w✅]*")
 
 
 # ------------------------------------------------------------ osascript ----
@@ -148,24 +146,28 @@ if (lists.length === 0) {{ JSON.stringify(null); }} else {{
     return None if found is None else [r for r in found if "⟦" in r["body"]]
 
 
-def write_notes(writes):
-    """writes: [{id, expected, body}] -> {id: 'ok' | reason}"""
+def clear_note(nid, expected, html_head):
+    """Reduce the note to its title. 'ok', or why not."""
     return jxa(f"""
-const N = Application('Notes');
-const res = {{}};
-for (const w of {json.dumps(writes)}) {{
-  try {{
-    const n = N.notes.byId(w.id);
-    if (n.modificationDate().toISOString() !== w.expected) {{ res[w.id] = 'changed since read'; continue; }}
-    n.body = w.body; res[w.id] = 'ok';
-  }} catch (e) {{ res[w.id] = 'error: ' + e; }}
-}}
+const n = Application('Notes').notes.byId({json.dumps(nid)});
+let res = 'ok';
+if ({json.dumps(expected)} && n.modificationDate().toISOString() !== {json.dumps(expected)}) res = 'changed since read';
+else n.body = {json.dumps(html_head)};
 JSON.stringify(res);
 """)
 
 
-def write_reminders(bodies, complete_ids):
-    """bodies: {id: new notes text}; complete_ids: [id]"""
+def note_html(nid):
+    """The note's HTML, or None if it no longer exists."""
+    return jxa(f"""
+let b = null;
+try {{ b = Application('Notes').notes.byId({json.dumps(nid)}).body(); }} catch (e) {{}}
+JSON.stringify(b);
+""")
+
+
+def write_reminders(bodies, completed):
+    """bodies: {id: new notes text}; completed: {id: true|false}"""
     return jxa(f"""
 const R = Application('Reminders');
 const res = {{}};
@@ -173,8 +175,9 @@ const bodies = {json.dumps(bodies)};
 for (const id in bodies) {{
   try {{ R.reminders.byId(id).body = bodies[id]; res[id] = 'ok'; }} catch (e) {{ res[id] = 'error: ' + e; }}
 }}
-for (const id of {json.dumps(complete_ids)}) {{
-  try {{ R.reminders.byId(id).completed = true; res[id] = 'ok'; }} catch (e) {{ res[id] = 'error: ' + e; }}
+const completed = {json.dumps(completed)};
+for (const id in completed) {{
+  try {{ R.reminders.byId(id).completed = completed[id]; res[id] = 'ok'; }} catch (e) {{ res[id] = 'error: ' + e; }}
 }}
 JSON.stringify(res);
 """)
@@ -203,53 +206,53 @@ def text_of(content):
     return html.unescape(re.sub(r"<[^>]+>", "", content)).strip("\n")
 
 
-def add_token(content, tok):
-    i = ITEM_TAIL_RE.search(content).start()      # right after the text, inside its own style run
-    return content[:i] + f" ⟦{tok}⟧" + content[i:]
+def cut_runs(runs, start, end, insert=()):
+    """The runs without the characters start..end, and with `insert` in their place."""
+    before, after, pos = [], [], 0
+    for t, f, h in runs:
+        before.append((t[:max(0, start - pos)], f, h))
+        after.append((t[max(0, end - pos):], f, h))
+        pos += len(t)
+    return nm.importable([r for r in (*before, *insert, *after) if r[0]])
 
 
-def strip_token(content):
-    return TOKEN_HTML_RE.sub("", content)
+def add_token(line, tok):
+    text = nm.txt(line)
+    end = len(text.rstrip())
+    fmt = next((f - {"m", "#", "t"} for t, f, h in reversed(line["runs"]) if t.strip() and not h), frozenset())
+    line["runs"] = cut_runs(line["runs"], end, len(text), [(f" ⟦{tok}⟧", fmt, None)])
 
 
-def add_check(content):
-    i = LEAD_RE.match(content).end()
-    return content[:i] + "✅ " + content[i:]
+def strip_token(line):
+    for m in reversed(list(TOKEN_RE.finditer(nm.txt(line)))):
+        line["runs"] = cut_runs(line["runs"], m.start(), m.end())
 
 
-def remove_check(content):
-    return CHECK_HTML_RE.sub("", content, count=1)
+def set_done(line, done):
+    text = nm.txt(line)
+    if not done:
+        m = re.search("✅\\s*", text)
+        if m:
+            line["runs"] = cut_runs(line["runs"], m.start(), m.end())
+    if line["mark"] in ("◦", "✓"):
+        line["mark"] = "✓" if done else "◦"
+    elif done:
+        i = LEAD_RE.match(text).end()
+        line["runs"] = cut_runs(line["runs"], i, i, [("✅ ", frozenset(), None)])
 
 
-def plain_brackets(body):
-    """Unwrap the font runs Notes puts around ⟦ and ⟧, so they take the size of the text around them."""
-    return SYMBOL_RUN_RE.sub(r"\1", body)
-
-
-def trim_items(body):
-    """Drop line breaks at the end of list items that have text: Notes shows `text<br></li>`
-    as the text followed by an empty line once it is written back."""
-    def trim(m):
-        content = m.group(2)
-        if not text_of(content).strip(" \t\r\n\u00a0"):
-            return m.group(0)
-        tail = ITEM_TAIL_RE.search(content).start()
-        return m.group(1) + content[:tail] + BR_RE.sub("", content[tail:]) + m.group(3)
-    return ITEM_RE.sub(trim, body)
-
-
-def place_marker(body):
+def place_marker(lines):
     """Move the line holding only MARKER to the end: two empty lines above it, nothing below."""
-    marks = [m for m in DIV_RE.finditer(body) if text_of(m.group(1)).strip(" \t\r\n\u00a0") == MARKER]
+    def is_marker(l):
+        return "".join(t for t, f, h in l["runs"] if "#" not in f).strip(" \t\u00a0") == MARKER
+    marks = [l for l in lines if is_marker(l)]
     if not marks:
-        return body
-    rest = body
-    for m in reversed(marks):
-        rest = rest[:m.start()] + rest[m.end():].removeprefix("\n")
-    rest = EMPTY_TAIL_RE.sub("", rest)
-    if not rest:
-        return body
-    return rest + "\n<div><br></div>\n<div><br></div>\n" + marks[0].group(0)
+        return lines
+    rest = [l for l in lines if not is_marker(l)]
+    while rest and rest[-1]["kind"] == "p" and not nm.txt(rest[-1]).strip():
+        rest.pop()
+    empty = {"kind": "p", "depth": 0, "mark": "", "runs": []}
+    return rest + ([dict(empty), dict(empty)] if rest else []) + [marks[0]]
 
 
 def new_token(taken, now=None):
@@ -269,33 +272,71 @@ def title_hashes(title):
             for f in ("NFC", "NFD")}
 
 
+def has_attachment(note):
+    """Notes counts tables as attachments; those can be written."""
+    return note["attachments"] > (note["body"] or "").lower().count("<table")
+
+
+def read_bridge(note):
+    """Add what only Shortcuts can tell: ticks, tag names, quotes."""
+    if note["protected"] or has_attachment(note):
+        return
+    try:
+        note["bridge"] = ns.read_note(note["name"])
+    except ShortcutError as e:
+        note["bridge_error"] = str(e)
+
+
+def task(note, text, line=None):
+    m = LINE_RE.match(text)
+    if not m:
+        return None
+    tick = line["mark"] == "✓" if line and line["mark"] in ("◦", "✓") else None
+    return {"note": note, "line": line, "done": bool(m.group(1)) or bool(tick), "tick": tick,
+            "title": m.group(2).strip().replace("\u200b", ""), "token": m.group(5)[1:-1].lower() or None}
+
+
 def parse_note(note):
-    lines = []
-    for m in ELEM_RE.finditer(note["body"] or ""):
-        lm = LINE_RE.match(text_of(m.group(1)))
-        if not lm:
-            continue
-        lines.append({
-            "note": note, "start": m.start(1), "end": m.end(1),
-            "content": m.group(1), "new": m.group(1),
-            "done": bool(lm.group(1)), "title": lm.group(2).strip(), "token": lm.group(5)[1:-1].lower() or None,
-        })
-    return lines
+    """The note's tasks. Without the Shortcut's data (note["lines"] is None) ticks are unknown and nothing can be written."""
+    note["lines"] = None
+    html_body = note["body"] or ""
+    if "bridge" in note:
+        try:
+            parsed = nm.parse_html(html_body)
+            if parsed and "\n" in nm.txt(parsed[0]):
+                raise nm.Unsupported("a tag or line break in the title")
+            note["first"], note["lines"] = nm.read(html_body, *note["bridge"])
+            head = [task(note, nm.txt(parsed[0]))] if parsed else []
+            return [t for t in head + [task(note, nm.txt(l), l) for l in note["lines"]] if t]
+        except (nm.Unsupported, IndexError, ValueError) as e:
+            note["lines"], note["bridge_error"] = None, f"can't be converted ({e})"
+    html_body = re.sub(r"<table\b.*?</table>", "", html_body, flags=re.S | re.I)
+    return [t for t in (task(note, text_of(m.group(1))) for m in ELEM_RE.finditer(html_body)) if t]
 
 
 # ------------------------------------------------------------------ sync ----
-def sync(notes, rems, now=None):
-    """Pure planning step. Returns (note_writes, reminder_bodies_by_note, complete_ids, log)."""
+def sync(notes, rems, state=None, now=None):
+    """Pure planning step. Returns a dict:
+    writes           [{id, name, expected, head, tags, blocks, want, old_blocks, old_want}]
+    bodies           {note id: {reminder id: notes text}}, valid once that note is written
+    completed        {reminder id: true|false}
+    state            {ID: done} to remember; note_state: {note id: {ID: done}}, valid once that note is written
+    log
+    """
     now = now or datetime.now(timezone.utc)
+    state = state or {}
     quiet, grace = timedelta(minutes=QUIET_MINUTES), timedelta(minutes=GRACE_MINUTES)
     log = []
 
+    lines = [l for n in notes for l in parse_note(n)]
     for n in notes:
         n["blocked"] = ("is locked" if n["protected"]
-                        else "has an attachment" if n["attachments"]
-                        else "has a table" if "<table" in (n["body"] or "").lower()
+                        else "has an attachment" if has_attachment(n)
                         else f"was edited in the last {QUIET_MINUTES} minutes"
-                        if now - parse_time(n["modified"]) < quiet else None)
+                        if now - parse_time(n["modified"]) < quiet
+                        else n.get("bridge_error") or "wasn't read by the Shortcut" if n["lines"] is None else None)
+        if n["lines"] is not None:
+            n["old"] = [dict(l) for l in n["lines"]]
         n["editable"] = not n["blocked"]
 
     for r in rems:
@@ -306,7 +347,6 @@ def sync(notes, rems, now=None):
         r["key_raw"] = k.group(0) if k else None
         r["created_dt"] = parse_time(r["created"])
 
-    lines = [l for n in notes for l in parse_note(n)]
     for l in lines:
         l["hashes"] = title_hashes(l["title"])
     taken = {r["token"] for r in rems if r["token"]} | {l["token"] for l in lines if l["token"]}
@@ -318,8 +358,10 @@ def sync(notes, rems, now=None):
             continue
         if l["token"] in seen:
             log.append(f"duplicate token {l['token']} in '{l['note']['name']}': stripping from '{l['title']}'")
-            l["new"] = strip_token(l["new"])
             l["token"] = None
+            if l["line"]:
+                strip_token(l["line"])
+                l["note"]["changed"] = True
         else:
             seen[l["token"]] = l
 
@@ -331,41 +373,60 @@ def sync(notes, rems, now=None):
             continue
         h = r["temp"]
         cand = next((l for l in lines if h in l["hashes"]
-                     and not l["token"] and not l["done"] and not l.get("claimed")), None)
+                     and not l["token"] and (l["tick"] or not l["done"]) and not l.get("claimed")), None)
         if not cand:
             continue
         cand["claimed"] = True
         matched_temp.add(r["id"])
-        if not cand["note"]["editable"]:
-            log.append(f"wait: '{cand['note']['name']}' {cand['note']['blocked']}, will stamp '{cand['title']}' later")
+        if not cand["note"]["editable"] or not cand["line"]:
+            log.append(f"wait: '{cand['note']['name']}' {cand['note']['blocked'] or 'has a task as its title'}, will stamp '{cand['title']}' later")
             continue
         tok = new_token(taken, now)
-        cand["new"] = add_token(cand["new"], tok)
-        if r["completed"]:
-            cand["new"] = add_check(cand["new"])
-            cand["done"] = True
-        cand["token"] = tok
+        add_token(cand["line"], tok)
+        cand["note"]["changed"] = True
+        cand["token"] = r["token"] = tok
         seen[tok] = cand
         rem_bodies.setdefault(cand["note"]["id"], {})[r["id"]] = \
             r["body"].replace(r["key_raw"], f"⟦{tok}|{h}⟧", 1)
         log.append(f"stamp {tok} -> '{cand['title']}' in '{cand['note']['name']}'")
 
-    # 2. completion state Reminders -> Notes
+    # 2. completion state, both ways
     rem_by_token = {r["token"]: r for r in rems if r["token"]}
+    completed, new_state, note_state = {}, {}, {}
     for tok, l in seen.items():
         r = rem_by_token.get(tok)
-        if not r or r["completed"] == l["done"]:
+        if not r:
             continue
-        if not l["note"]["editable"]:
-            log.append(f"wait: '{l['note']['name']}' {l['note']['blocked']}, "
+        n, known = l["note"], state.get(tok)
+        if n["lines"] is None:                          # ticks can't be seen: leave everything as it was
+            if known is not None:
+                new_state[tok] = known
+            if r["completed"] and not l["done"] and not known:
+                log.append(f"wait: '{n['name']}' {n['blocked']}, will ✅ '{l['title']}' later")
+            continue
+        if r["completed"] == l["done"]:
+            new_state[tok] = l["done"]
+            continue
+        if known is not None:
+            new_state[tok] = known                      # until the change below has been made
+        # Without a known state a tick is news from the note; otherwise the reminder decides.
+        if known is None and l["tick"] or known is not None and l["done"] != known:
+            if n["blocked"]:
+                log.append(f"wait: '{n['name']}' {n['blocked']}, will {'complete' if l['done'] else 'reopen'} '{l['title']}' later")
+                continue
+            completed[r["id"]] = r["completed"] = l["done"]
+            new_state[tok] = l["done"]
+            log.append(f"{'complete' if l['done'] else 'reopen'} reminder '{r['name']}' (changed in '{n['name']}')")
+            continue
+        if not n["editable"] or not l["line"]:
+            log.append(f"wait: '{n['name']}' {n['blocked'] or 'has a task as its title'}, "
                        f"will {'✅' if r['completed'] else 'un-✅'} '{l['title']}' later")
             continue
-        if r["completed"] and not l["done"]:
-            l["new"] = add_check(l["new"]); l["done"] = True
-            log.append(f"✅ '{l['title']}' in '{l['note']['name']}'")
-        elif not r["completed"] and l["done"]:
-            l["new"] = remove_check(l["new"]); l["done"] = False
-            log.append(f"un-✅ '{l['title']}' in '{l['note']['name']}'")
+        l["done"] = r["completed"]
+        set_done(l["line"], l["done"])
+        n["changed"] = True
+        note_state.setdefault(n["id"], {})[tok] = l["done"]
+        log.append(f"{'✅' if l['done'] else 'un-✅'} '{l['title']}' in '{n['name']}'")
 
     # 3. lines deleted -> complete reminder
     complete = []
@@ -390,23 +451,161 @@ def sync(notes, rems, now=None):
         log.append(f"complete reminder '{r['name']}' (line deleted)")
 
     # build note writes
-    note_writes = []
+    writes = []
     for n in notes:
-        changed = [l for l in lines if l["note"] is n and l["new"] != l["content"]]
-        if not changed or not n["editable"]:
+        if not n.get("changed") or not n["editable"]:
             continue
-        body = n["body"]
-        for l in sorted(changed, key=lambda l: l["start"], reverse=True):
-            body = body[:l["start"]] + l["new"] + body[l["end"]:]
-        note_writes.append({"id": n["id"], "expected": n["modified"], "body": place_marker(trim_items(plain_brackets(body)))})
+        new, tags = nm.settle(n["lines"])
+        new, (old, _) = place_marker(new), nm.settle(n["old"])
+        title = re.match(r"\s*<(h[1-6]|div)\b[^>]*>.*?</\1>", n["body"], re.S | re.I)
+        if not title:
+            log.append(f"wait: '{n['name']}' has no title line")
+            rem_bodies.pop(n["id"], None)
+            note_state.pop(n["id"], None)
+            continue
+        # The first append takes up one empty line.
+        head = title.group(0) + "\n<div><br></div>" * (n["first"] + 1 if n["first"] else 0)
+        writes.append({"id": n["id"], "name": n["name"], "expected": n["modified"], "head": head, "tags": tags,
+                       "blocks": nm.blocks(new), "want": nm.canon(new), "old_blocks": nm.blocks(old), "old_want": nm.canon(old)})
 
-    return note_writes, rem_bodies, [r["id"] for r in complete], log
+    completed.update({r["id"]: True for r in complete})
+    return {"writes": writes, "bodies": rem_bodies, "completed": completed, "state": new_state,
+            "note_state": note_state, "log": log}
+
+
+# --------------------------------------------------------------- writing ----
+def path(*parts):
+    return os.path.join(SUPPORT_DIR, *parts)
+
+
+def save_json(file, data):
+    os.makedirs(os.path.dirname(file), exist_ok=True)
+    with open(file + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(file + ".tmp", file)
+
+
+def load_json(file, default):
+    try:
+        with open(file, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+
+
+def plain(want):
+    """Tuples as lists, as they come back from a file."""
+    return json.loads(json.dumps(want))
+
+
+def current(w):
+    """(lines, tags) of the note now."""
+    lines, tags = nm.settle(nm.read(note_html(w["id"]) or "", *ns.read_note(w["name"]))[1])
+    return nm.canon(lines), tags
+
+
+def differs(w, want):
+    """'' if the note's content is `want`, else what isn't. Notes takes a moment to show what was appended."""
+    why = ""
+    for wait in (0, 1, 2, 4):
+        time.sleep(wait)
+        try:
+            got = current(w)[0]
+        except (nm.Unsupported, ShortcutError, IndexError, ValueError) as e:
+            why = str(e)
+            continue
+        if plain(got) == plain(want):
+            return ""
+        why = next((f"{a!r} became {b!r}" for a, b in zip(want, got) if plain(a) != plain(b)),
+                   f"{len(want)} lines became {len(got)}")
+    return why
+
+
+def refill(w, blocks, want):
+    """Append to the cleared note and compare. '' or what went wrong. A missing tag is only logged."""
+    try:
+        ns.append(w["name"], blocks)
+    except ShortcutError as e:
+        return str(e)
+    wrong = differs(w, want)
+    if w["tags"] and not wrong:
+        restore_tags(w)
+    return wrong
+
+
+def restore_tags(w):
+    missing = w["tags"]
+    for how in ("add", "remove, add", "wait, add"):
+        try:
+            if how == "remove, add":
+                ns.tag(w["name"], missing, remove=True)
+            elif how == "wait, add":
+                time.sleep(10)
+            ns.tag(w["name"], missing)
+            time.sleep(1)
+            there = {t.lower() for t in current(w)[1]}
+        except (nm.Unsupported, ShortcutError) as e:
+            print(f"tags of '{w['name']}' ({how}): {e}")
+            continue
+        missing = [t for t in missing if t.lower() not in there]
+        if not missing:
+            print(f"tags of '{w['name']}' are back ({how})")
+            return
+    print(f"tags of '{w['name']}' could not be added back: {' '.join(missing)}")
+
+
+def write_note(w):
+    """Returns 'ok' or what went wrong. A note that can't be put back stays in PENDING_DIR."""
+    file = path(PENDING_DIR, re.sub(r"\W+", "_", w["id"]) + ".json")
+    save_json(file, w)
+    status = clear_note(w["id"], w["expected"], w["head"])
+    if status != "ok":
+        os.remove(file)
+        return status
+    wrong = refill(w, w["blocks"], w["want"])
+    if not wrong:
+        os.remove(file)
+        return "ok"
+    clear_note(w["id"], None, w["head"])
+    again = refill(w, w["old_blocks"], w["old_want"])
+    if not again:
+        os.remove(file)
+        notify(f"Could not update '{w['name']}'; its previous content is back. {wrong}")
+        return f"restored, not updated: {wrong}"
+    notify(f"'{w['name']}' may be damaged. Its content is saved in {file}")
+    return f"NOT RESTORED: {wrong}; then: {again}"
+
+
+def recover():
+    """Finish writes that a crash or a failure left behind. Returns whether all notes are intact."""
+    folder, intact = path(PENDING_DIR), True
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith(".json"):
+            continue
+        file = os.path.join(folder, name)
+        w = load_json(file, None)
+        body = note_html(w["id"])
+        if body is None:
+            os.remove(file)                             # the note was deleted
+            continue
+        empty = not any(l["kind"] == "table" or nm.txt(l).strip() for l in nm.parse_html(body)[1:])
+        wrong = refill(w, w["old_blocks"], w["old_want"]) if empty else \
+            "" if not differs(w, w["want"]) or not differs(w, w["old_want"]) else "its content is neither the old nor the new one"
+        if wrong:
+            intact = False
+            notify(f"'{w['name']}' needs a look ({wrong}). Its saved content is in {file}; delete that file when the note is right.")
+        else:
+            os.remove(file)
+            print(f"recovered '{w['name']}'")
+    return intact
 
 
 def main():
     if "--print-regex" in sys.argv:
         print("(?im)" + LINE_PATTERN)
         return
+    if not DRY_RUN and not recover():
+        return                                          # a note may lack lines: nothing may be completed because of it
     notes = load_notes()
     if not notes:
         notify(f"No notes containing {MARKER} found. Skipping this run.")
@@ -415,26 +614,39 @@ def main():
     if rems is None:
         notify(f"Reminders list '{REMINDER_LIST}' not found. Skipping this run.")
         return
-    note_writes, rem_bodies, complete_ids, log = sync(notes, rems)
-    for entry in log:
+    if not ns.installed():
+        notify(f"The Shortcut '{ns.NAME}' is missing: run notes_shortcut.py install. Notes are not written until then.")
+        for n in notes:
+            n["bridge_error"] = "needs the Shortcut"
+    else:
+        for n in notes:
+            read_bridge(n)
+    plan = sync(notes, rems, load_json(path(STATE_FILE), {}))
+    for entry in plan["log"]:
         print(("[dry-run] " if DRY_RUN else "") + entry)
     if DRY_RUN:
+        for n in notes:
+            tasks = parse_note(n)
+            print(f"[dry-run] note '{n['name']}': {len(tasks)} tasks, " +
+                  (f"not writable now: it {n['blocked']}" if n["blocked"] else "can be written"))
+        print(f"[dry-run] {len(notes)} notes, {len(rems)} synced reminders, {len(plan['writes'])} notes and "
+              f"{len(plan['completed'])} reminders would change")
         return
 
-    ok_notes = set()
-    if note_writes:
-        res = write_notes(note_writes)
-        for nid, status in res.items():
-            if status == "ok":
-                ok_notes.add(nid)
-            else:
-                print(f"note {nid}: {status}")
-    bodies = {rid: b for nid, d in rem_bodies.items() if nid in ok_notes for rid, b in d.items()}
-    if bodies or complete_ids:
-        res = write_reminders(bodies, complete_ids)
-        for rid, status in res.items():
+    bodies, state = {}, plan["state"]
+    for w in plan["writes"]:
+        status = write_note(w)
+        if status == "ok":
+            bodies.update(plan["bodies"].get(w["id"], {}))
+            state.update(plan["note_state"].get(w["id"], {}))
+        else:
+            print(f"note '{w['name']}': {status}")
+    if bodies or plan["completed"]:
+        for rid, status in write_reminders(bodies, plan["completed"]).items():
             if status != "ok":
                 print(f"reminder {rid}: {status}")
+    if state != load_json(path(STATE_FILE), {}):
+        save_json(path(STATE_FILE), state)
 
 
 if __name__ == "__main__":

@@ -1,22 +1,24 @@
 # Apple Notes ↔ Reminders sync
 
-Write tasks as lines in Apple Notes; they become reminders in the Reminders list **Todo**. An iPhone Shortcut creates and updates reminders. A Mac script runs hourly, at five minutes to the hour: it writes IDs and ✅ back into the notes, and completes reminders whose lines you deleted.
+Write tasks as lines in Apple Notes; they become reminders in the Reminders list **Todo**. An iPhone Shortcut creates and updates reminders. A Mac script runs hourly, at five minutes to the hour: it writes IDs into the notes, keeps ticked circles (or ✅) and completed reminders the same on both sides, and completes reminders whose lines you deleted.
 
 ```
 iPhone Shortcut (when Notes is closed)      Mac script (hourly, launchd)
 ──────────────────────────────────────      ─────────────────────────────────────
 new line      → create reminder             stamp ID ⟦de3fa1b2⟧ into the line,
 edited line   → update title/date/details     key ⟦de3fa1b2|a89eb2cc3c⟧ into the reminder
-re-add #todo tag to marked notes            reminder completed → ✅ the line
-                                            ✅ line, reminder reopened → remove ✅
+re-add #todo tag to marked notes            reminder completed ↔ circle ticked
+                                              (✅ on lines that aren't checklists)
                                             line deleted → complete reminder
 ```
 
 **Files**
 - `notes_reminders_sync.py`: the Mac script, run from this folder
+- `notes_markdown.py`: converts a note's content to Markdown
+- `notes_shortcut.py`: builds and calls the Mac Shortcut **Notes Sync Bridge**, which reads ticks and writes Markdown
 - `install.sh`: loads the launchd agent that runs it hourly
-- `test_sync.py`: tests for the script's planning step
-- The Shortcut you build by hand (section 3).
+- `test_sync.py`: tests that need neither Notes nor Reminders
+- The iPhone Shortcut you build by hand (section 3).
 
 ---
 
@@ -25,9 +27,9 @@ re-add #todo tag to marked notes            reminder completed → ✅ the line
 ### Which notes sync: the `⟦todo⟧` marker
 
 - A note syncs if it contains the text **`⟦todo⟧`**, on a line of its own. Tip: set up a text replacement under Settings → General → Keyboard → Text Replacement, e.g. `[[todo` → `⟦todo⟧`.
-- Why not the `#todo` tag: real Notes tags are invisible to scripts, and they're lost when the Mac rewrites a note to add an ID or ✅. Both sides therefore select notes by the plain-text marker, which survives those edits.
+- Why not the `#todo` tag: AppleScript can't see real Notes tags, so both sides select notes by the plain-text marker.
 - **The Shortcut retags on every run:** *Add Tags to Notes* puts `#todo` back on every marked note, so they keep showing under Tags in Notes.
-- **The Mac keeps the marker at the bottom.** Whenever it writes an ID or ✅ into a note, it also moves the `⟦todo⟧` line to the very end, with exactly two empty lines above it and nothing below.
+- **The Mac keeps the marker at the bottom.** Whenever it writes to a note, it also moves the `⟦todo⟧` line to the very end, with exactly two empty lines above it and nothing below.
 - To **stop syncing** a note, remove `⟦todo⟧`. On the next Mac run, its open reminders are completed. Removing only the `#todo` tag does nothing, because the next Shortcut run adds it back.
 - Moving a task line between marked notes keeps its reminder.
 - Reminders live in the list **Todo**. Reminders in other lists are never touched. Don't move synced reminders out of Todo, or they'll be recreated.
@@ -48,7 +50,8 @@ Pay rent @remind                                  (no due date; @re works too)
 - **Two-digit numbers right after the date are read as a year:** `@Dec 12 27 chairs` means 2027. Write `@Dec 12 buy 27 chairs` instead.
 - **Give every open task its own title.** Until the Mac adds the ID, a reminder is matched by its title's hash, so two new lines with the same title share one reminder. Once a line has its ID, duplicate titles and renames are fine.
 - **Don't edit or move the `⟦…⟧` parts** in either app. Keep `⟦todo⟧` on its own line: at the end of a task line it would become that task's details.
-- **✅ lines:** delete them whenever you like. That changes nothing in Reminders, since the reminder is already completed.
+- **Done:** tick the circle of a checklist line, or put ✅ in front of any other line, and the Mac completes the reminder. Completing the reminder ticks the circle or adds the ✅. Undoing either one undoes the other. If both sides differ, the one that changed since the last run wins.
+- **Done lines:** delete them whenever you like. That changes nothing in Reminders, since the reminder is already completed.
 
 ### IDs and keys
 
@@ -59,10 +62,16 @@ Pay rent @remind                                  (no due date; @re works too)
   - A line **without** an ID searches for `|a89eb2cc3c⟧`. That matches both key forms, so the iPhone still finds the reminder in the window after the Mac has stamped the ID but before the note has synced back.
 - **Collisions:** with 10 hash characters and ~200 open tasks, the chance that a new line collides with an existing task is about 1 in 5 billion.
 
-### What to avoid in synced notes
+### What a synced note can contain
 
-- **Checklists:** checklist lines sync like any other line, but their ticks don't. Notes gives scripts a checklist as a plain bullet list, without the ticked state, so neither the Mac nor the Shortcut can see it. Ticking a circle does *not* complete the reminder (complete it in Reminders or delete the line), and a completed reminder gets a ✅ in front of the text rather than a ticked circle.
-- **Tables, images, attachments:** the Mac rewrites the note's HTML and can't preserve them, so it skips notes that contain them (no IDs or ✅ get written there).
+To write to a note, the Mac clears it below the title and fills it again from Markdown. It then reads the note back, compares it, and restores the old content if anything differs.
+
+- **Kept:** checklists with their ticks, dashed, bulleted and numbered lists, nesting, headings, block quotes, links, bold, italic, strikethrough, highlights, tables, empty lines.
+- **Lost:** underline and text colour. Email addresses become links.
+- **Tags** move to the end of the note; a tag inside a sentence also stays there as plain text.
+- **Tables:** text in a table is never a task.
+- **Images, files, scans, drawings:** the Mac skips notes that contain them (no IDs or ticks get written there). The same goes for a list or tag inside a table, and for anything else the converter doesn't recognise.
+- **Titles:** a synced note needs a title no other note has, or the Mac skips it.
 - **Locked notes:** the Mac can't read them, so their lines look deleted and their reminders get completed.
 
 ---
@@ -77,26 +86,33 @@ The script runs from this repo (`~/.dotfiles/automations/notes-reminders-sync/`)
    - `HASH_LEN` (default `10`; must match step 23 of the Shortcut)
    - `DELETED_FOLDERS`: add your language's name for the Recently Deleted folder if your Mac isn't in English, German, French, Italian or Spanish.
 
-2. **Dry run** (shows what it would do, changes nothing):
+2. **Install the Mac Shortcut** and click **Add Shortcut** when it opens:
+   ```
+   /usr/bin/python3 ~/.dotfiles/automations/notes-reminders-sync/notes_shortcut.py install
+   ```
+   Keep its name, `Notes Sync Bridge`. Without it the Mac writes to no note. To install a changed version, delete the old one first.
+
+3. **Dry run** (shows what it would do, changes nothing):
    ```
    /usr/bin/python3 ~/.dotfiles/automations/notes-reminders-sync/notes_reminders_sync.py --dry-run
    ```
    - Allow the terminal to control **Notes** and **Reminders** when asked.
    - Expect one `stamp de… -> '…' in '…'` line per new task. The ID starts with the current month's code.
+   - Each note is listed with its number of tasks and `can be written`, or why not.
    - `wait: '…' was edited in the last 10 minutes, will … later`: wait and run it again.
-   - `wait: '…' has an attachment` (or `has a table`, `is locked`): the Mac won't write to that note until you remove it.
+   - `wait: '…' has an attachment` (or `is locked`, `shares its title with other notes`): the Mac won't write to that note until you change that.
 
-3. **Real run.** Back up your task notes first (copy their text somewhere), then run the same command without `--dry-run`. Each task line should now end with an ID like `⟦de3fa1b2⟧`, and the reminder's notes should end with `⟦de3fa1b2|` followed by 10 hash characters and `⟧`.
+4. **Real run.** Back up your task notes first (copy their text somewhere), then run the same command without `--dry-run`. Each task line should now end with an ID like `⟦de3fa1b2⟧`, and the reminder's notes should end with `⟦de3fa1b2|` followed by 10 hash characters and `⟧`.
 
-4. **Run it hourly in the background:** answer `y` to "Notes ↔ Reminders sync" in `script/install`, or run the installer directly:
+5. **Run it hourly in the background:** answer `y` to "Notes ↔ Reminders sync" in `script/install`, or run the installer directly:
    ```
    ~/.dotfiles/automations/notes-reminders-sync/install.sh
    ```
    It writes `~/Library/LaunchAgents/local.notes-reminders-sync.plist` and loads it. The script then runs at five minutes to every hour; an hour missed while the Mac was asleep is run once on wake. Running the installer again changes nothing unless the plist it writes differs from the installed one or the agent isn't loaded.
 
-   On its first background run macOS asks for permission again, this time for **python3**. If the log shows `-1743` or "not authorized", go to System Settings → Privacy & Security → **Automation** and turn on Notes and Reminders under python3. Then run it again with the kickstart command below.
+   On its first background run macOS asks for permission again, this time for **python3**. If the log shows `-1743` or "not authorized", go to System Settings → Privacy & Security → **Automation** and turn on Notes and Reminders under python3. If it shows `gave no answer`, run Notes Sync Bridge once in the Shortcuts app and allow access to Notes. Then run it again with the kickstart command below.
 
-A run that finds nothing to do writes nothing: a second run right after the first changes neither Notes nor Reminders. `test_sync.py` checks this for the planning step (`/usr/bin/python3 test_sync.py` in this folder).
+A run that finds nothing to do writes nothing: a second run right after the first changes neither Notes nor Reminders. `test_sync.py` checks this (`/usr/bin/python3 test_sync.py` in this folder).
 
 **Useful commands**
 
@@ -111,9 +127,11 @@ launchctl bootout gui/$(id -u)/local.notes-reminders-sync                  # sto
 - Notes edited in the last 10 minutes aren't written to (`QUIET_MINUTES`).
 - Reminders created in the last 15 minutes aren't cleaned up (`GRACE_MINUTES`).
 - A note is re-checked just before it's written, and skipped if it changed in the meantime.
+- Content being written is saved in `~/Library/Application Support/notes-reminders-sync/pending/` until the note has been compared. After a crash, the next run finishes the job. If a note can't be put right, a notification names the file, and nothing syncs until the note is fixed and the file deleted.
+- `state.json` in the same folder remembers which tasks were done at the last run.
 - If no marked notes are found, or the Todo list is missing, the run is skipped with a notification.
 - The script refuses to complete more than half of your open synced reminders in one run (it shows a notification instead).
-- It only completes reminders, never deletes them, so a mistake can be undone.
+- It only completes or reopens reminders, never deletes them, so a mistake can be undone.
 
 ---
 
@@ -341,7 +359,7 @@ Turn off **Show When Run** in the Shortcut's settings.
 - **Removing a date** (changing `@Dec 12` to `@re`) leaves the old date on the reminder. Fix that one by hand in Reminders.
 - **Past dates:** Get Dates from Input may read "Jan 1" in December as January of the *current* year, i.e. in the past. Check once. If it does, write the year for such dates (`@Jan 1 27`).
 - **A rename before the Mac has added the ID** briefly creates a duplicate reminder. The next Mac run completes the old one.
-- **Changes in Reminders don't flow back** to the note, except completion (✅). Edit title, date and details in the note.
+- **Changes in Reminders don't flow back** to the note, except completion. Edit title, date and details in the note.
 
 ### Troubleshooting
 
