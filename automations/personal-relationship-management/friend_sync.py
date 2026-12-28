@@ -27,8 +27,7 @@ Rules, per friend:
   * When the sync can't be sure what a note says (locked, unreadable date or frequency, edited in
     the last few minutes), that friend's reminder is left exactly as it is.
 A note in the folder that doesn't contain ⟦people⟧ gets it as its last line; an existing one is
-left where it is. A note is only written when it must change, and then only the changed part:
-see "note HTML" below.
+left where it is. A note is only written when it must change.
 Problems that need you are shown as a macOS notification, once each, and written to the log.
 """
 
@@ -36,7 +35,6 @@ from __future__ import annotations
 
 import argparse
 import calendar
-import html
 import json
 import os
 import re
@@ -49,6 +47,10 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, quote, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "notes-reminders-sync"))
+import notes_markdown as nm             # noqa: E402
+import notes_reminders_sync as nrs      # noqa: E402
 
 # ---------------------------------------------------------------- config
 
@@ -115,82 +117,43 @@ FREQ_LINE_RE = re.compile(rf"^{_S}*(?:contact{_S}+)?frequency{_S}*:(.*)$", re.I 
 LAST_RE = re.compile(rf"^{_S}*last{_S}+contact(?:ed)?{_S}*:(.*)$", re.I | re.M)
 MARKER = "⟦people⟧"   # added at the bottom of a note in the folder that doesn't contain it
 
-# ---------------------------------------------------------------- note HTML
-# Notes' HTML has one line per <div> (or <li>), lines separated by "\n", most ending in <br>.
-# A note is only written when something in it must change, and then only that part is changed.
-# Before writing, the whole body gets the same clean-up as in notes-reminders-sync, which undoes
-# what Notes would otherwise change on a round trip (see plain_brackets and trim_items).
+# ---------------------------------------------------------------- note content
+# A note is read, written and checked with the code of notes-reminders-sync, as a list of lines.
 
-_SP = r"(?:\s|&nbsp;|\u00a0)"
-_BLOCK = r"(?:div|p|br|li|ul|ol|h\d)"
-# Group 1: start of a line plus inline tags and spaces; group 2: the "Last contacted:" label;
-# group 3: the rest of the line up to the next block tag, inline tags included.
-LAST_HTML_RE = re.compile(
-    rf"((?:^|<(?:div|li|p)\b[^>]*>|<br\s*/?>|\n)(?:<(?!/?{_BLOCK}\b)[^>]*>|[ \t]|&nbsp;)*)"
-    rf"(last(?:[ \t]|&nbsp;)+contact(?:ed)?(?:[ \t]|&nbsp;)*:)"
-    rf"((?:(?!</?{_BLOCK}\b)[^\n])*)", re.I)
-INLINE = r"</?(?:b|i|u|tt|font|span)\b[^>]*>"
-ITEM_RE = re.compile(r"(<li\b[^>]*>)((?:(?!</?li\b).)*)(</li>)", re.I | re.S)
-ITEM_TAIL_RE = re.compile(rf"(?:<[^>]+>|{_SP})*$")
-BR_RE = re.compile(r"<br\s*/?>", re.I)
-# Notes exports ⟦ and ⟧ in a fallback-font run; written back, that run gets a fixed font and size.
-SYMBOL_RUN_RE = re.compile(
-    r'<font face="AppleSymbols">(?:<span style="font-size: \d+px">)?([^<]*)(?:</span>)?</font>', re.I)
-EMPTY_TAIL_RE = re.compile(rf"(?:\s*<div\b[^>]*>(?:{_SP}|<br\s*/?>|{INLINE})*</div>)*\s*$", re.I)
+def _line(text: str) -> dict:
+    return {"kind": "p", "depth": 0, "mark": "", "runs": [(text, frozenset(), None)]}
 
 
-def text_of(content: str) -> str:
-    return html.unescape(re.sub(r"<[^>]+>", "", content)).strip("\n")
+def set_last_contacted(lines: List[dict], date_text: str, append: bool = True) -> None:
+    """Put date_text where the old date was on the Last contacted line, in the old date's formatting.
+    Without such a line, add one at the end if `append`, else raise ValueError."""
+    for l in lines:
+        text = nm.txt(l)
+        m = LAST_RE.search(text)
+        if not m:
+            continue
+        old = m.group(1).lstrip(" \t\u00a0")
+        start, fmt = len(text) - len(old), frozenset()
+        if old:
+            pos = 0
+            for t, f, _ in l["runs"]:
+                if pos <= start < pos + len(t):
+                    fmt = f
+                pos += len(t)
+        l["runs"] = nrs.cut_runs(l["runs"], start, len(text),
+                                 [("" if text[:start][-1:].isspace() else " ", frozenset(), None), (date_text, fmt, None)])
+        return
+    if not append:
+        raise ValueError("the Last contacted line is in a table or the title; put it on a line of its own")
+    lines.append(_line(f"Last contacted: {date_text}"))
 
 
-def set_last_contacted(body: str, date_text: str, append: bool = True) -> str:
-    """Put date_text where the old date was on the Last contacted line, in the old date's
-    formatting; the label and every tag on the line stay as they are. Without such a line, add one
-    at the end if `append`, else raise ValueError."""
-    m = LAST_HTML_RE.search(body)
-    if not m:
-        if not append:
-            raise ValueError("can't find the Last contacted line in the note's formatting; retype that line")
-        return EMPTY_TAIL_RE.sub("", body) + f"\n<div>Last contacted: {date_text}<br></div>"
-    parts = re.split(r"(<[^>]*>)", m.group(3))           # text, tag, text, tag, ...
-    texts = [i for i in range(0, len(parts), 2) if re.sub(_SP, "", parts[i])]
-    if texts:
-        i = texts[0]
-        lead = re.match(rf"{_SP}*", parts[i]).group(0)
-        spaced = lead or any(re.match(rf"{_SP}", parts[j]) for j in range(0, i, 2))
-        parts[i] = (lead if lead else "" if spaced else " ") + date_text
-        for j in texts[1:]:
-            parts[j] = ""
-    else:
-        spaced = re.search(rf"{_SP}$", m.group(3))
-        parts.append(("" if spaced else " ") + date_text)
-    return body[:m.start(3)] + "".join(parts) + body[m.end(3):]
-
-
-def add_line(body: str, text: str) -> str:
-    return EMPTY_TAIL_RE.sub("", body) + f"\n<div>{text}<br></div>"
-
-
-def plain_brackets(body: str) -> str:
-    """Unwrap the font runs Notes puts around ⟦ and ⟧, so they take the size of the text around them."""
-    return SYMBOL_RUN_RE.sub(r"\1", body)
-
-
-def trim_items(body: str) -> str:
-    """Drop line breaks at the end of list items that have text: Notes shows `text<br></li>`
-    as the text followed by an empty line once it is written back."""
-    def trim(m):
-        content = m.group(2)
-        if not text_of(content).strip(" \t\r\n\u00a0"):
-            return m.group(0)
-        tail = ITEM_TAIL_RE.search(content).start()
-        return m.group(1) + content[:tail] + BR_RE.sub("", content[tail:]) + m.group(3)
-    return ITEM_RE.sub(trim, body)
-
-
-def finish_body(body: str) -> str:
-    """Clean-up applied to every body before it is written."""
-    return trim_items(plain_brackets(body))
+def edit_lines(lines: List[dict], a: dict) -> List[dict]:
+    """The note's lines with the changes of a write_note action."""
+    lines = [dict(l) for l in lines]
+    if "date" in a:
+        set_last_contacted(lines, a["date"], a["append"])
+    return lines + [_line(t) for t in a["add"]]
 
 # ---------------------------------------------------------------- model
 
@@ -210,7 +173,6 @@ class Friend:
     freq_raw: Optional[str] = None   # text after "Frequency:", None if missing or empty
     has_last_line: bool = False
     modified: Optional[str] = None   # note's modification date, ISO
-    body: str = ""                   # note's HTML
     has_marker: bool = True
     hold: Optional[str] = None       # reason the note can't be trusted this run (locked, unreadable)
     busy: bool = False               # edited within quiet_minutes
@@ -387,10 +349,10 @@ def read_friend(note: dict, today: date, now: datetime, cfg: Config) -> Friend:
     if note.get("locked"):
         fr.hold = "note is locked"
         return fr
-    if note.get("text") is None or note.get("body") is None:
+    if note.get("text") is None:
         fr.hold = "could not read the note"
         return fr
-    text, fr.body = note["text"], note["body"]
+    text = note["text"]
     fr.has_marker = MARKER in text
     fr.freq, fr.freq_raw = parse_freq_line(text)
     fr.last, fr.last_raw = parse_last(text, today)
@@ -402,15 +364,15 @@ def read_friend(note: dict, today: date, now: datetime, cfg: Config) -> Friend:
 # ---------------------------------------------------------------- planning (pure)
 
 def plan_notes(friends: Dict[str, Friend], reminders: List[Reminder], today: date, cfg: Config
-               ) -> Tuple[List[dict], set, List[str], List[str]]:
+               ) -> Tuple[List[dict], set, List[str]]:
     """Note edits: Last contacted from completed reminders (only if later than what the note has),
     and MARKER at the bottom of notes that don't have it.
 
-    Returns (actions, blocked, log, warnings). An action carries the whole new body and the note's
-    modification date as read; one that records a completion also carries "date" and "iso".
+    Returns (actions, blocked, log). An action carries the note's modification date as read and the
+    lines to add at the end; one that records a completion also carries "date" and "iso".
     `blocked` = friends whose completion can't be written this run.
     """
-    actions, log, warnings, blocked = [], [], [], set()
+    actions, log, blocked = [], [], set()
     latest: Dict[str, date] = {}
     for r in reminders:
         fr = friends.get(r.note_id) if r.note_id else None
@@ -423,35 +385,21 @@ def plan_notes(friends: Dict[str, Friend], reminders: List[Reminder], today: dat
             if fid in latest:
                 blocked.add(fid)
             continue
-        body, did, a = fr.body, [], {"op": "write_note", "noteId": fid, "expected": fr.modified}
+        did, a = [], {"op": "write_note", "noteId": fid, "expected": fr.modified, "add": []}
         when = latest.get(fid)
         if when and (fr.last is None or when > fr.last):
             text = when.strftime(cfg.date_format)
-            try:
-                body = set_last_contacted(body, text, append=not fr.has_last_line)
-                if cfg.log_history:
-                    body = add_line(body, f"{text} – contacted")
-                a.update(date=text, iso=when.isoformat())
-                did.append(f"reminder completed -> Last contacted {text}")
-            except ValueError as e:
-                blocked.add(fid)
-                warnings.append(f"{fr.name}: could not write Last contacted ({e}). "
-                                f"The reminder stays completed until this is fixed.")
+            a.update(date=text, iso=when.isoformat(), append=not fr.has_last_line)
+            if cfg.log_history:
+                a["add"].append(f"{text} – contacted")
+            did.append(f"reminder completed -> Last contacted {text}")
         if not fr.has_marker:
-            body = add_line(body, MARKER)
+            a["add"].append(MARKER)
             did.append(f"adding {MARKER}")
-        if not did:
-            continue
-        if re.search(r"<table\b", body, re.I):
-            if "iso" in a:
-                blocked.add(fid)
-            warnings.append(f"{fr.name}: the note has a table, which writing to it would drop, "
-                            f"so it is not changed ({', '.join(did)})")
-            continue
-        a["body"] = finish_body(body)
-        actions.append(a)
-        log.append(f"{fr.name}: " + ", ".join(did))
-    return actions, blocked, log, warnings
+        if did:
+            actions.append(a)
+            log.append(f"{fr.name}: " + ", ".join(did))
+    return actions, blocked, log
 
 
 def _due(d: date, cfg: Config) -> List[int]:
@@ -577,14 +525,14 @@ function run(argv) {
     const ns = folders[0].notes;
     const ids = ns.id(), names = ns.name(), locked = ns.passwordProtected(), mod = ns.modificationDate();
     // Whole-folder reads fail as a whole if one note can't be read; then read note by note.
-    let texts = null, bodies = null;
-    try { texts = ns.plaintext(); bodies = ns.body(); } catch (e) { texts = bodies = null; }
+    let texts = null;
+    try { texts = ns.plaintext(); } catch (e) {}
     for (let i = 0; i < ids.length; i++) {
       const n = { id: ids[i], name: names[i], locked: !!locked[i],
-                  modified: mod[i] ? mod[i].toISOString() : null, text: null, body: null };
+                  modified: mod[i] ? mod[i].toISOString() : null, text: null };
       if (!n.locked) {
-        if (texts) { n.text = texts[i] || ''; n.body = bodies[i] || ''; }
-        else try { const x = Notes.notes.byId(ids[i]); n.text = x.plaintext() || ''; n.body = x.body() || ''; } catch (e) {}
+        if (texts) n.text = texts[i] || '';
+        else try { n.text = Notes.notes.byId(ids[i]).plaintext() || ''; } catch (e) {}
       }
       out.notes.push(n);
     }
@@ -606,7 +554,7 @@ function run(argv) {
 _APPLY_JS = r"""
 function run(argv) {
   const p = JSON.parse(argv[0]);
-  const Notes = Application('Notes'), Rem = Application('Reminders');
+  const Rem = Application('Reminders');
   const mk = c => new Date(c[0], c[1] - 1, c[2], c[3], 0, 0);
   let list = null;
   const getList = () => {
@@ -620,14 +568,7 @@ function run(argv) {
   const results = [];
   for (const a of p.actions) {
     try {
-      if (a.op === 'write_note') {
-        const n = Notes.notes.byId(a.noteId);
-        // Writing the body drops attachments, and would overwrite an edit made since the read.
-        if (a.expected && n.modificationDate().toISOString() !== a.expected) throw new Error('the note changed during the sync');
-        if (n.passwordProtected()) throw new Error('the note is locked');
-        if (n.attachments.length) throw new Error('the note has an attachment, which writing to it would drop');
-        n.body = a.body;
-      } else if (a.op === 'create_reminder') {
+      if (a.op === 'create_reminder') {
         getList().reminders.push(Rem.Reminder({ name: a.name, body: a.body, dueDate: mk(a.due) }));
       } else if (a.op === 'set_due') {
         getList().reminders.byId(a.id).dueDate = mk(a.due);
@@ -650,6 +591,15 @@ function run(argv) {
     }
   }
   return JSON.stringify(results);
+}
+"""
+
+_NOTE_JS = r"""
+function run(argv) {
+  const n = Application('Notes').notes.byId(argv[0]);
+  const locked = n.passwordProtected();
+  return JSON.stringify({ id: argv[0], name: n.name(), protected: locked, modified: n.modificationDate().toISOString(),
+                          body: locked ? '' : n.body(), attachments: locked ? 0 : n.attachments.length });
 }
 """
 
@@ -694,6 +644,50 @@ class AppleBackend:
         if len(results) != len(actions):
             raise RuntimeError(f"osascript returned {len(results)} results for {len(actions)} actions")
         return results
+
+    def _note_writer(self, cfg: Config) -> List[str]:
+        """Point the shared writing code at this sync's folder. Returns the list its messages go to."""
+        messages: List[str] = []
+        nrs.SUPPORT_DIR, nrs.notify = str(cfg.state_path.parent), messages.append
+        return messages
+
+    def recover(self, cfg: Config) -> List[str]:
+        """Finish note writes a crash or failure left behind. Returns the problems that remain."""
+        messages = self._note_writer(cfg)
+        return [] if nrs.recover() else messages or ["a note needs a look, see the log"]
+
+    def write_notes(self, cfg: Config, actions: List[dict]) -> List[dict]:
+        results = []
+        for a in actions:
+            try:
+                error = self._write_note(cfg, a)
+            except (RuntimeError, ValueError, nrs.ShortcutError, subprocess.TimeoutExpired) as e:
+                error = str(e)
+            results.append({"ok": False, "error": error} if error else {"ok": True})
+        return results
+
+    def _write_note(self, cfg: Config, a: dict) -> str:
+        """'' or why the note wasn't written."""
+        messages = self._note_writer(cfg)
+        note = self._jxa(_NOTE_JS, a["noteId"])
+        if a["expected"] and note["modified"] != a["expected"]:
+            return "the note changed during the sync"
+        if note["protected"]:
+            return "the note is locked"
+        if nrs.has_attachment(note):
+            return "the note has an attachment, which writing to it would drop"
+        if not nrs.ns.installed():
+            return f"the Shortcut '{nrs.ns.NAME}' is missing, run notes_shortcut.py install"
+        nrs.read_bridge(note)
+        nrs.parse_note(note)
+        if note["lines"] is None:
+            return f"the note {note['bridge_error']}"
+        old, tags = nm.settle(note["lines"])
+        w = nrs.plan_write(note, edit_lines(old, a), tags, old)
+        if not w:
+            return "the note has no title line"
+        status = nrs.write_note(w)
+        return "" if status == "ok" else " ".join(messages) or status
 
     def notify(self, message: str) -> None:
         try:
@@ -775,6 +769,12 @@ def _sync(cfg: Config, backend, st_friends: Dict[str, dict], today: date, now: d
           dry_run: bool, force: bool, emit: Callable[[str], None], warn: Callable[[str], None]
           ) -> Dict[str, dict]:
     """One pass; returns the new friend state (the old one when nothing could be synced)."""
+    if not dry_run:
+        problems = backend.recover(cfg)
+        for p in problems:
+            warn(p)
+        if problems:        # a note may lack its Frequency line: don't delete its reminder because of that
+            return st_friends
     snap = backend.read(cfg)
     if snap["folderCount"] == 0:
         warn(f'Notes folder "{cfg.notes_folder}" not found, nothing synced')
@@ -794,12 +794,10 @@ def _sync(cfg: Config, backend, st_friends: Dict[str, dict], today: date, now: d
                                   _local_date(r["due"]), _local_date(r["completedAt"]), r["body"] or ""))
 
     # Phase 1: completed reminders -> notes, and the marker.
-    actions, blocked, msgs, warnings = plan_notes(friends, reminders, today, cfg)
-    for w in warnings:
-        warn(w)
+    actions, blocked, msgs = plan_notes(friends, reminders, today, cfg)
     for m in msgs:
         emit(m)
-    results = [{"ok": True}] * len(actions) if dry_run else backend.apply(cfg, actions)
+    results = [{"ok": True}] * len(actions) if dry_run else backend.write_notes(cfg, actions)
     for a, res in zip(actions, results):
         fr = friends[a["noteId"]]
         if res.get("ok"):

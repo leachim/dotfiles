@@ -7,8 +7,10 @@ import tempfile
 import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 import friend_sync as fs
+import notes_markdown as nm
 
 
 class FakeBackend:
@@ -17,6 +19,7 @@ class FakeBackend:
         self.reminders = {}   # id -> {"name", "body", "completed", "due", "completedAt"}
         self.notifications = []
         self.fail_notes = {}  # note id -> error returned when writing it
+        self.problems = []    # what recover() reports
         self.list_count = 1
         self._n = 0
 
@@ -37,8 +40,7 @@ class FakeBackend:
         return {"folderCount": 1,
                 "notes": [{"id": k, "name": v["name"], "locked": v.get("locked", False),
                            "modified": v.get("modified", "2026-01-01T00:00:00Z"),
-                           "text": None if v.get("locked") else self._plain(v["body"]),
-                           "body": None if v.get("locked") else v["body"]}
+                           "text": None if v.get("locked") else self._plain(v["body"])}
                           for k, v in self.notes.items()],
                 "listCount": self.list_count,
                 "reminders": [{"id": k, **v} for k, v in self.reminders.items()]
@@ -47,16 +49,26 @@ class FakeBackend:
     def notify(self, message):
         self.notifications.append(message)
 
+    def recover(self, cfg):
+        return self.problems
+
+    def write_notes(self, cfg, actions):
+        out = []
+        for a in actions:
+            n = self.notes[a["noteId"]]
+            if a["noteId"] in self.fail_notes:
+                out.append({"ok": False, "error": self.fail_notes[a["noteId"]]})
+                continue
+            old, _ = nm.settle(nm.read(n["body"], self._plain(n["body"]).split("\n", 1)[1], "")[1])
+            n["body"] = "\n".join([n["body"].split("\n")[0]] + [f"<div>{nm.txt(l)}<br></div>" for l in fs.edit_lines(old, a)])
+            out.append({"ok": True})
+        return out
+
     def apply(self, cfg, actions):
         out = []
         for a in actions:
             op = a["op"]
-            if op == "write_note":
-                if a["noteId"] in self.fail_notes:
-                    out.append({"ok": False, "error": self.fail_notes[a["noteId"]]})
-                    continue
-                self.notes[a["noteId"]]["body"] = a["body"]
-            elif op == "create_reminder":
+            if op == "create_reminder":
                 self._n += 1
                 self.reminders[f"r{self._n}"] = {"name": a["name"], "body": a["body"], "completed": False,
                                                  "due": self._iso(a["due"]), "completedAt": None}
@@ -126,41 +138,66 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(fs.parse_last("Last contacted:\nFrequency: 6 months", self.T), (None, None))
         self.assertEqual(fs.parse_last("Last contacted: soon", self.T), (None, "soon"))
 
-    def test_set_last_contacted(self):
-        r = fs.set_last_contacted
-        d = "10/12/2026"
-        cases = [
-            ("<div>Last contacted: 1/12/2026<br></div>", "<div>Last contacted: 10/12/2026<br></div>"),
-            ("<div>Last contacted:<br></div>\n<div>Frequency: 6 months<br></div>",
-             "<div>Last contacted: 10/12/2026<br></div>\n<div>Frequency: 6 months<br></div>"),
-            ("<div>Last contacted:&nbsp;<br></div>", "<div>Last contacted:&nbsp;10/12/2026<br></div>"),
-            # The date keeps its own formatting; label and tags stay where they are.
-            ("<div>Last&nbsp;contacted: <b>16 Dec 2026</b><br></div>",
-             "<div>Last&nbsp;contacted: <b>10/12/2026</b><br></div>"),
-            ("<div><b>Last contacted:</b> 1 Dec<br></div>", "<div><b>Last contacted:</b> 10/12/2026<br></div>"),
-            ("<div><b>Last contacted:</b><br></div>", "<div><b>Last contacted:</b> 10/12/2026<br></div>"),
-            ("<div>Last contacted:1 <i>Dec</i> 2026<br></div>", "<div>Last contacted: 10/12/2026<i></i><br></div>"),
-            ("<div>Last contacted: around xmas<br></div><div>Birthday:</div>",
-             "<div>Last contacted: 10/12/2026<br></div><div>Birthday:</div>"),
-            # Only a label that starts a line counts, as in the plain text.
-            ("<div>Note: last contacted: at the wedding<br></div>\n<div>Last contacted: 1 Dec<br></div>",
-             "<div>Note: last contacted: at the wedding<br></div>\n<div>Last contacted: 10/12/2026<br></div>"),
-            ("<div><h1>Name</h1></div>\n<div><br></div>",
-             "<div><h1>Name</h1></div>\n<div>Last contacted: 10/12/2026<br></div>"),
-        ]
-        for before, after in cases:
-            self.assertEqual(r(before, d), after, before)
-        with self.assertRaises(ValueError):
-            r("<div>Last <b>contacted</b>: 1 Dec</div>", d, append=False)
+    def edited(self, *lines, add=(), append=True):
+        """The runs of each line after recording a completion; a line is a text or a list of (text, format)."""
+        ls = [{"kind": "p", "depth": 0, "mark": "", "runs": [(t, frozenset(f), None) for t, f in ([(l, "")] if isinstance(l, str) else l)]}
+              for l in lines]
+        return [[(t, "".join(sorted(f))) for t, f, _ in l["runs"]]
+                for l in fs.edit_lines(ls, {"date": "10/12/2026", "append": append, "add": list(add)})]
 
-    def test_cleanup(self):
-        f = '<font face="AppleSymbols"><span style="font-size: 12px">⟦</span></font>people' \
-            '<font face="AppleSymbols">⟧</font>'
-        self.assertEqual(fs.finish_body(f"<div>{f}<br></div>"), "<div>⟦people⟧<br></div>")
-        self.assertEqual(fs.finish_body("<ul>\n<li>a<br></li>\n<li><br></li>\n</ul>"),
-                         "<ul>\n<li>a</li>\n<li><br></li>\n</ul>")
-        self.assertEqual(fs.add_line("<div>a<br></div>\n<div><br></div>\n<div><br></div>", fs.MARKER),
-                         "<div>a<br></div>\n<div>⟦people⟧<br></div>")
+    def test_set_last_contacted(self):
+        plain = [("Last contacted: 10/12/2026", "")]
+        for before in ("Last contacted: 1/12/2026", "Last contacted:", "Last contacted: ", "Last contacted: around xmas",
+                       "Last contacted:1 Dec", [("Last contacted:1 ", ""), ("Dec", "i"), (" 2026", "")]):
+            self.assertEqual(self.edited(before, "Frequency: 6 months"), [plain, [("Frequency: 6 months", "")]], before)
+        # The date keeps its own formatting, and so does the label.
+        self.assertEqual(self.edited([("Last\u00a0contacted: ", ""), ("16 Dec 2026", "b")]),
+                         [[("Last\u00a0contacted: ", ""), ("10/12/2026", "b")]])
+        self.assertEqual(self.edited([("Last contacted", "b"), (": 1 Dec", "")]), [[("Last contacted", "b"), (": 10/12/2026", "")]])
+        # Only a label that starts a line counts, as in the plain text.
+        self.assertEqual(self.edited("Note: last contacted: at the wedding", "Last contacted: 1 Dec"),
+                         [[("Note: last contacted: at the wedding", "")], plain])
+        self.assertEqual(self.edited("x", add=[fs.MARKER]), [[("x", "")], plain, [(fs.MARKER, "")]])
+        with self.assertRaises(ValueError):
+            self.edited("x", append=False)
+
+    def test_other_lines_are_not_touched(self):
+        ls = [{"kind": "li", "depth": 0, "mark": "✓", "runs": [("tea", frozenset(), None)]},
+              {"kind": "table", "depth": 0, "mark": "", "runs": [], "rows": [[[]]]}]
+        self.assertEqual(fs.edit_lines(ls, {"add": [fs.MARKER]})[:2], ls)
+
+
+class WriteTest(unittest.TestCase):
+    """AppleBackend's note writing, with Notes and the Shortcut replaced."""
+    HTML = "<h1>Anna</h1>\n<ul>\n<li>tea</li>\n<li>cake</li>\n</ul>\n<div>Last contacted: 1/12/2026</div>\n<div>Frequency: 2 weeks</div>"
+    BODY = "\t✓\ttea\n\t◦\tcake\nLast contacted: 1/12/2026\nFrequency: 2 weeks"
+    ACTION = {"noteId": "n1", "expected": "m1", "date": "10/12/2026", "append": False, "add": [fs.MARKER]}
+
+    def write(self, status="ok", installed=True, **note):
+        b, written = fs.AppleBackend(), []
+        b._jxa = lambda script, arg: {"id": "n1", "name": "Anna", "protected": False, "modified": "m1",
+                                      "body": self.HTML, "attachments": 0, **note}
+        with mock.patch.object(fs.nrs.ns, "installed", lambda: installed), \
+                mock.patch.object(fs.nrs.ns, "read_note", lambda title: (self.BODY, "")), \
+                mock.patch.object(fs.nrs, "write_note", lambda w: written.append(w) or status), \
+                mock.patch.object(fs.nrs, "SUPPORT_DIR", ""), mock.patch.object(fs.nrs, "notify", None):
+            return b.write_notes(fs.Config(), [self.ACTION])[0], written
+
+    def test_ticks_are_kept(self):
+        res, (w,) = self.write()
+        self.assertEqual(res, {"ok": True})
+        self.assertEqual(w["blocks"], ["- [x] tea  \n- [ ] cake  ",
+                                       "Last contacted\\: 10\\/12\\/2026  \nFrequency\\: 2 weeks  \n⟦people⟧  "])
+        self.assertEqual(w["old_blocks"][0], w["blocks"][0])
+
+    def test_what_blocks_a_write(self):
+        for kw, why in (({"modified": "m2"}, "changed"), ({"protected": True}, "locked"), ({"attachments": 1}, "attachment"),
+                        ({"installed": False}, "missing"), ({"body": self.HTML + "\n<ul>\n<li>x</li>\n</ul>"}, "can't be converted")):
+            with self.subTest(why):
+                res, written = self.write(**kw)
+                self.assertIn(why, res["error"])
+                self.assertEqual(written, [])
+        self.assertEqual(self.write(status="restored, not updated: x")[0], {"ok": False, "error": "restored, not updated: x"})
 
 
 class SyncTest(unittest.TestCase):
@@ -354,17 +391,16 @@ class SyncTest(unittest.TestCase):
         self.run_sync()
         self.assertEqual(self.due("Anna"), "2026-12-30")
 
-    def test_formatted_label_is_not_appended_again(self):
+    def test_damaged_note_stops_the_sync(self):
         b = self.b
-        b.notes["n1"] = {"name": "Anna", "body": "<div>Anna</div>\n<div>Last <b>contacted</b>: 1/12/2026<br></div>"
-                                                 "\n<div>Frequency: 2 weeks<br></div>"}
+        b.add_note("n1", "Anna", "Last contacted: 01/12/2026", "Frequency: 2 weeks")
         self.run_sync()
-        b.complete("Anna", "2026-12-16T10:00:00+00:00")
-        body = b.notes["n1"]["body"]
+        b.notes["n1"]["body"] = "<div><h1>Anna</h1></div>"      # emptied by a write that failed
+        b.problems = ["'Anna' needs a look"]
         self.run_sync()
         self.run_sync()
-        self.assertEqual(b.notes["n1"]["body"], body)          # no extra "Last contacted" lines
-        self.assertEqual(len(b.notifications), 1)
+        self.assertEqual(len(b.open_for("Anna")), 1)           # not taken for untracked
+        self.assertEqual(b.notifications, ["'Anna' needs a look"])
 
     def test_failed_reminder_update_is_retried(self):
         b = self.b
@@ -457,19 +493,17 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(b.notes["n1"]["body"], body)          # marker inline counts; no clean-up without a change
         self.assertEqual(len(b.open_for("Anna")), 1)
 
-    def test_table_or_attachment_blocks_writes_but_not_reminders(self):
+    def test_attachment_blocks_writes_but_not_reminders(self):
         b = self.b
-        b.add_note("n1", "Anna", "Frequency: 2 weeks", "<table><tr><td>x</td></tr></table>")
-        b.add_note("n2", "Ben", "Frequency: 2 weeks")
-        b.fail_notes["n2"] = "the note has an attachment, which writing to it would drop"
+        b.add_note("n1", "Anna", "Frequency: 2 weeks")
+        b.fail_notes["n1"] = "the note has an attachment, which writing to it would drop"
         body = b.notes["n1"]["body"]
         self.run_sync()
         self.assertEqual(b.notes["n1"]["body"], body)
         self.assertEqual(len(b.open_for("Anna")), 1)
-        self.assertEqual(len(b.open_for("Ben")), 1)
-        self.assertEqual(len(b.notifications), 2)
+        self.assertEqual(len(b.notifications), 1)
         self.run_sync()
-        self.assertEqual(len(b.notifications), 2)
+        self.assertEqual(len(b.notifications), 1)
 
     LINK = "shortcuts://run-shortcut?name=Open%20PRM%20note&input=text&text="
 

@@ -315,6 +315,17 @@ def parse_note(note):
     return [t for t in (task(note, text_of(m.group(1))) for m in ELEM_RE.finditer(html_body)) if t]
 
 
+def plan_write(note, new, tags, old):
+    """What write_note needs to change the note's settled lines from `old` to `new`; None if it has no title line."""
+    title = re.match(r"\s*<(h[1-6]|div)\b[^>]*>.*?</\1>", note["body"], re.S | re.I)
+    if not title:
+        return None
+    # The first append takes up one empty line.
+    head = title.group(0) + "\n<div><br></div>" * (note["first"] + 1 if note["first"] else 0)
+    return {"id": note["id"], "name": note["name"], "expected": note["modified"], "head": head, "tags": tags,
+            "blocks": nm.blocks(new), "want": nm.canon(new), "old_blocks": nm.blocks(old), "old_want": nm.canon(old)}
+
+
 # ------------------------------------------------------------------ sync ----
 def sync(notes, rems, state=None, now=None):
     """Pure planning step. Returns a dict:
@@ -458,16 +469,13 @@ def sync(notes, rems, state=None, now=None):
             continue
         new, tags = nm.settle(n["lines"])
         new, (old, _) = place_marker(new), nm.settle(n["old"])
-        title = re.match(r"\s*<(h[1-6]|div)\b[^>]*>.*?</\1>", n["body"], re.S | re.I)
-        if not title:
+        w = plan_write(n, new, tags, old)
+        if not w:
             log.append(f"wait: '{n['name']}' has no title line")
             rem_bodies.pop(n["id"], None)
             note_state.pop(n["id"], None)
             continue
-        # The first append takes up one empty line.
-        head = title.group(0) + "\n<div><br></div>" * (n["first"] + 1 if n["first"] else 0)
-        writes.append({"id": n["id"], "name": n["name"], "expected": n["modified"], "head": head, "tags": tags,
-                       "blocks": nm.blocks(new), "want": nm.canon(new), "old_blocks": nm.blocks(old), "old_want": nm.canon(old)})
+        writes.append(w)
 
     completed.update({r["id"]: True for r in complete})
     return {"writes": writes, "bodies": rem_bodies, "completed": completed, "state": new_state,
