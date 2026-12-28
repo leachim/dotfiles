@@ -306,7 +306,6 @@ def parse_note(note):
             if parsed and "\n" in nm.txt(parsed[0]):
                 raise nm.Unsupported("a tag or line break in the title")
             note["first"], note["lines"] = nm.read(html_body, *note["bridge"])
-            nm.check_writable(nm.settle(note["lines"])[0])
             head = [task(note, nm.txt(parsed[0]))] if parsed else []
             return [t for t in head + [task(note, nm.txt(l), l) for l in note["lines"]] if t]
         except (nm.Unsupported, IndexError, ValueError) as e:

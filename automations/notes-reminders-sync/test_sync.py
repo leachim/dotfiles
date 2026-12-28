@@ -254,7 +254,6 @@ class WarnTest(unittest.TestCase):
                        (with_html("<div>x</div>", "<div>x<br>y</div>", "\t◦\tT @re\nx\ny\n" + nrs.MARKER), "Shift-Return in 'x / y'"),
                        (with_html("<div>x</div>", "<div>x\u2028y</div>", "\t◦\tT @re\nx\u2028y\n" + nrs.MARKER), "Shift-Return in 'x / y'"),
                        (with_html("<div>x</div>", cell("<ul><li>x</li></ul>")), "a list, heading or line in a table"),
-                       (with_html("<div>x</div>", "<div><hr/></div>\n<div><hr/></div>", "\t◦\tT @re\n\n\n" + nrs.MARKER), "two dividers in a row"),
                        (with_html("<div>x</div>", cell("<div>x <br> y</div>")), "a tag or line break in a table")):
             with self.subTest(why):
                 sent = self.warned(n)
@@ -386,17 +385,21 @@ class MarkdownTest(unittest.TestCase):
             return {"kind": kind, "depth": 0, "mark": "", "runs": [(text, frozenset(), None)] if text else []}
         gap, rule = "\n<div><br></div>", "\n<div><hr></div>"
         self.assertEqual(nm.top_and_blocks([line("hr"), line("p"), line("p", "a")], 0), (rule, ["&nbsp;  \na  "]))
-        self.assertEqual(nm.top_and_blocks([line("hr"), line("p", "a"), line("hr")], 1), (gap + rule, ["a  \n\n---\n"]))
+        self.assertEqual(nm.top_and_blocks([line("hr"), line("p", "a"), line("hr")], 1), (gap + rule, ["a  \n\n---\n\n&nbsp;  "]))
         self.assertEqual(nm.top_and_blocks([line("p", "a")], 1), (gap * 2, ["a  "]))
         self.assertEqual(nm.top_and_blocks([line("hr")], 0), (rule, []))
 
-    def test_dividers_notes_would_not_import(self):
-        kinds = lambda *ks: [{"kind": k} for k in ks]
-        for bad in (kinds("p", "hr", "hr", "p"), kinds("li", "hr")):
-            with self.assertRaises(nm.Unsupported):
-                nm.check_writable(bad)
-        for good in (kinds("li", "hr", "p"), kinds("p", "hr"), kinds("hr", "p", "hr"), []):
-            nm.check_writable(good)
+    def test_dividers_in_a_row_at_the_end_and_beside_tables(self):
+        rule, gap, li = "<div><hr/></div>\n", "<div><br></div>\n", "<ul>\n<li>x</li>\n</ul>\n"
+        self.assertEqual(self.md("<div>a</div>\n" + rule * 2 + "<div>b</div>", "a\n\n\nb"),
+                         (["a  \n\n---\n\n&nbsp;  \n\n---\n\nb  "], []))
+        self.assertEqual(self.md(li + rule, "\t◦\tx\n\n"), (["- [ ] x  \n\n---\n\n&nbsp;  "], []))
+        t = "<div><object><table><tbody><tr><td><div>c</div></td></tr></tbody></table></object><br></div>\n"
+        self.assertEqual(self.md(li + rule + t, "\t◦\tx\n\nc"), (["- [ ] x  \n\n---\n\n\n| c |\n| - |"], []))
+        # On top, whether or not the body shows them.
+        for body in ("\n\n\n\t◦\tx", "\n\t◦\tx", "\t◦\tx"):
+            lines = nm.read("<div>T</div>\n" + rule * 2 + gap + li, body, "")[1]
+            self.assertEqual([l["kind"] for l in nm.settle(lines)[0]], ["hr", "hr", "p", "li"])
 
     def test_tags_the_body_does_not_show(self):
         self.assertEqual(self.md("<div>x <br> y</div>\n<div>call #5 now</div>\n<div>z <br></div>\n<div>end</div>", "x  y\ncall #5 now\nz \nend",

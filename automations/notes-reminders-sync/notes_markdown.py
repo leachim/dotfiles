@@ -207,7 +207,8 @@ def read(html, body, md):
     lead = next((i for i, l in enumerate(lines) if not blank(l)), len(lines))
     error = None
     # A line with only a tag looks empty in the HTML; the body shows a divider as an empty line, or, on top, not at all.
-    for first, top in [(f, t) for f in range(lead, -1, -1) for t in range(1 + rule(lines[f:f + 1]))]:
+    void = lambda f: next((i for i, l in enumerate(lines[f:]) if l["kind"] != "hr" and not blank(l)), len(lines) - f) if rule(lines[f:f + 1]) else 0
+    for first, top in [(f, t) for f in range(lead, -1, -1) for t in range(1 + void(f))]:
         b = [""] * top + text
         used = end = 0                          # body lines up to the last line that isn't blank
         for i, l in enumerate(lines[first:]):
@@ -222,7 +223,8 @@ def read(html, body, md):
     raise error or Unsupported(soft_break(broken) if broken else f"{len(lines)} lines in the HTML, {len(b)} in the body")
 def settle(lines):
     """(lines as they can be written, tag names). Markdown can't hold tags: they are added to the note afterwards,
-    which puts them at its end. A tag inside a sentence also stays as plain text."""
+    which puts them at its end. A tag inside a sentence also stays as plain text. Two dividers in a row get an empty
+    line in between, which Notes adds anyway, except right below the title."""
     tags, out = [], []
     for l in lines:
         names = [t for t, f, _ in l["runs"] if "#" in f]
@@ -235,7 +237,12 @@ def settle(lines):
         if i == len(out) - 1:
             while runs and ("#" in runs[-1][1] or not runs[-1][0].strip()): runs.pop()
         out[i] = {**l, "runs": [(t, f - {"#"}, h) for t, f, h in runs]}
-    return out, tags
+    spaced = []
+    for l in out:
+        if l["kind"] == "hr" and spaced and spaced[-1]["kind"] == "hr" and any(x["kind"] != "hr" for x in spaced):
+            spaced.append({"kind": "p", "depth": 0, "mark": "", "runs": []})
+        spaced.append(l)
+    return spaced, tags
 def esc(t):                         # "==" marks text even when escaped, so an invisible character goes in between
     return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", t).replace("\u200b", "").replace("\\=\\=", "\\=&#8203;\\=").replace("\\=\\=", "\\=&#8203;\\=")
 def inline(runs, cell=False):
@@ -263,11 +270,6 @@ def table(rows):
         return "&#10;".join(lines) or EMPTY
     out = ["| " + " | ".join(map(cell, r)) + " |" for r in rows]
     return "\n".join([out[0], "|" + " - |" * len(rows[0])] + out[1:])
-def check_writable(lines):
-    """Raise Unsupported for settled lines that Notes doesn't import as they are."""
-    kinds = [l["kind"] for l in lines]
-    if ("hr", "hr") in zip(kinds, kinds[1:]): raise Unsupported("two dividers in a row")
-    if kinds[-2:] == ["li", "hr"]: raise Unsupported("a divider as the last line, right below a list")
 def top_and_blocks(lines, first):
     """(HTML to put below the title, Markdown pieces to append to it) for `lines` under `first` empty lines."""
     rules = next((i for i, l in enumerate(lines) if l["kind"] != "hr"), len(lines))
@@ -283,7 +285,7 @@ def blocks(lines, start=0):
         solid = empty and bool({"table", "hr"} & {x["kind"] for x in lines[max(0, i - 1):i + 2]})
         group = "table" if k == "table" else "text" if solid else "hr" if k == "hr" else "blank" if not txt(l).strip() and k != "li" else "list" if k == "li" else k if k in ("code", "quote") else "text"
         if prev == "code" and group != "code": out[-1].append("```")
-        if (prev == "table" and group != "hr") or (group == "table" and not solid_before) or (prev in ("list", "quote") and group == "text") or \
+        if (prev == "table" and group != "hr") or (group == "table" and prev != "hr" and not solid_before) or (prev in ("list", "quote") and group == "text") or \
            (prev == "text" and group == "list" and l["mark"][0].isdigit() and l["mark"] != "1."): out.append([])
         if group == "code" and prev != "code": out[-1].append("```")
         if group == "table": s = "\n" + table(l["rows"])
@@ -298,6 +300,7 @@ def blocks(lines, start=0):
         out[-1].append(s)
         prev, solid_before = group, solid
     if prev == "code": out[-1].append("```")
+    if prev == "hr": out[-1].append(EMPTY + "  ")       # else Notes joins the divider to a checklist line above it
     return ["\n".join(b) for b in out if b]
 def trim(cell):
     """Notes drops the spaces and empty lines around a cell's text."""
