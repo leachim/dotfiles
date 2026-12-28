@@ -306,6 +306,7 @@ def parse_note(note):
             if parsed and "\n" in nm.txt(parsed[0]):
                 raise nm.Unsupported("a tag or line break in the title")
             note["first"], note["lines"] = nm.read(html_body, *note["bridge"])
+            nm.check_writable(nm.settle(note["lines"])[0])
             head = [task(note, nm.txt(parsed[0]))] if parsed else []
             return [t for t in head + [task(note, nm.txt(l), l) for l in note["lines"]] if t]
         except (nm.Unsupported, IndexError, ValueError) as e:
@@ -319,10 +320,10 @@ def plan_write(note, new, tags, old):
     title = re.match(r"\s*<(h[1-6]|div)\b[^>]*>.*?</\1>", note["body"], re.S | re.I)
     if not title:
         return None
-    # The first append takes up one empty line.
-    head = title.group(0) + "\n<div><br></div>" * (note["first"] + 1 if note["first"] else 0)
-    return {"id": note["id"], "name": note["name"], "expected": note["modified"], "head": head, "tags": tags,
-            "blocks": nm.blocks(new), "want": nm.canon(new), "old_blocks": nm.blocks(old), "old_want": nm.canon(old)}
+    (top, blocks), (old_top, old_blocks) = nm.top_and_blocks(new, note["first"]), nm.top_and_blocks(old, note["first"])
+    return {"id": note["id"], "name": note["name"], "expected": note["modified"], "tags": tags,
+            "head": title.group(0) + top, "blocks": blocks, "want": nm.canon(new),
+            "old_head": title.group(0) + old_top, "old_blocks": old_blocks, "old_want": nm.canon(old)}
 
 
 # ------------------------------------------------------------------ sync ----
@@ -574,7 +575,7 @@ def write_note(w):
     if not wrong:
         os.remove(file)
         return "ok"
-    clear_note(w["id"], None, w["head"])
+    clear_note(w["id"], None, w["old_head"])
     again = refill(w, w["old_blocks"], w["old_want"])
     if not again:
         os.remove(file)
@@ -597,6 +598,8 @@ def recover():
             os.remove(file)                             # the note was deleted
             continue
         empty = not any(l["kind"] == "table" or nm.txt(l).strip() for l in nm.parse_html(body)[1:])
+        if empty:
+            clear_note(w["id"], None, w["old_head"])
         wrong = refill(w, w["old_blocks"], w["old_want"]) if empty else \
             "" if not differs(w, w["want"]) or not differs(w, w["old_want"]) else "its content is neither the old nor the new one"
         if wrong:

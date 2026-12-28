@@ -66,11 +66,11 @@ Pay rent @remind                                  (no due date; @re works too)
 
 To write to a note, the Mac clears it below the title and fills it again from Markdown. It then reads the note back, compares it, and restores the old content if anything differs.
 
-- **Kept:** checklists with their ticks, dashed, bulleted and numbered lists, nesting, headings, block quotes, links, bold, italic, strikethrough, highlights, tables, empty lines.
+- **Kept:** checklists with their ticks, dashed, bulleted and numbered lists, nesting, headings, block quotes, links, bold, italic, strikethrough, highlights, tables, dividers, empty lines.
 - **Lost:** underline and text colour. Email addresses become links.
 - **Tags** move to the end of the note; a tag inside a sentence also stays there as plain text.
 - **Tables:** text in a table is never a task.
-- **Images, files, scans, drawings:** the Mac skips notes that contain them (no IDs or ticks get written there). The same goes for a list or tag inside a table, and for anything else the converter doesn't recognise.
+- **Images, files, scans, drawings:** the Mac skips notes that contain them (no IDs or ticks get written there). The same goes for a list or tag inside a table, two dividers in a row, a divider as the last line right below a list, and for anything else the converter doesn't recognise.
 - **Titles:** a synced note needs a title no other note has, or the Mac skips it.
 - **Locked notes:** the Mac can't read them, so their lines look deleted and their reminders get completed.
 
@@ -129,7 +129,7 @@ launchctl bootout gui/$(id -u)/local.notes-reminders-sync                  # sto
 - A note is re-checked just before it's written, and skipped if it changed in the meantime.
 - Content being written is saved in `~/Library/Application Support/notes-reminders-sync/pending/` until the note has been compared. After a crash, the next run finishes the job. If a note can't be put right, a notification names the file, and nothing syncs until the note is fixed and the file deleted.
 - `state.json` in the same folder remembers which tasks were done at the last run.
-- Every run shows a notification for each note that can't be written because its title isn't unique, its content can't be converted (a list or tag inside a table, a tag in the title, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. A note edited in the last 10 minutes isn't reported. Locked notes and notes with attachments are only listed by `--dry-run`.
+- Every run shows a notification for each note that can't be written because its title isn't unique, its content can't be converted (e.g. a list or tag inside a table, a tag in the title, two dividers in a row, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. A note edited in the last 10 minutes isn't reported. Locked notes and notes with attachments are only listed by `--dry-run`.
 - If no marked notes are found, or the Todo list is missing, the run is skipped with a notification.
 - The script refuses to complete more than half of your open synced reminders in one run (it shows a notification instead).
 - It only completes or reopens reminders, never deletes them, so a mistake can be undone.

@@ -1,8 +1,8 @@
 """Notes content -> Markdown that Notes imports back unchanged.
 
-Text, formats, links, headings and nesting come from the note's HTML (AppleScript); list markers, ticks and tag
-names from its Body as Shortcuts gives it; block quotes from its Markdown Body, which is used for nothing else
-because it repeats lines and escapes nothing. Whatever doesn't fit together raises Unsupported.
+Text, formats, links, headings and nesting come from the note's HTML (AppleScript); list markers, ticks and most tag
+names from its Body as Shortcuts gives it; block quotes, dividers and the other tag names from its Markdown Body, which
+is used for nothing else because it repeats lines and escapes nothing. Whatever doesn't fit together raises Unsupported.
 """
 import re
 TAG = re.compile(r"<(/?)([a-z][a-z0-9]*)\b([^>]*)>", re.I)
@@ -14,9 +14,10 @@ class Unsupported(Exception): pass
 def decode(t):                      # Notes writes &lt &gt &amp &quot without a semicolon
     t = re.sub(r"&#(\d+);", lambda m: chr(int(m.group(1))), t.replace("&nbsp;", "\u00a0"))
     return re.sub(r"&(lt|gt|quot|amp)", lambda m: {"lt": "<", "gt": ">", "quot": '"', "amp": "&"}[m.group(1)], t)
-def parse_html(body):
+def parse_html(body, dividers=False):
     """[{kind: p|h1|h2|h3|li|hr|table, depth, runs: [(text, formats, href)]}], one per line of the note.
-    A table also has rows: [[cell, ...], ...], each cell a list of lines."""
+    A table also has rows: [[cell, ...], ...], each cell a list of lines.
+    A line with just two <br> is two empty lines, or, with `dividers`, a divider made in Notes."""
     lines, cur, depth, fmt, hrefs, fonts, pos, outer = [], None, 0, [], [], [], 0, None
     def text(t):
         if cur is not None and t: cur["runs"].append((t, (frozenset(fmt) | {f for f in fonts if f}) - DROPPED, hrefs[-1] if hrefs else None))
@@ -59,8 +60,8 @@ def parse_html(body):
                 cur["rows"][-1].append(cell)
             else: outer, lines, cur = (lines, cur), [], None
         else: raise Unsupported(f"<{tag}>")
-    return finish(lines)
-def finish(lines):
+    return finish(lines, dividers)
+def finish(lines, dividers=False):
     out = []
     for l in lines:
         whole = "".join(r[0] for r in l["runs"])
@@ -69,6 +70,8 @@ def finish(lines):
             out.append({**l, "runs": [], "raw": []}); continue
         if l["kind"] == "p" and whole.strip("\n") and not whole.strip(" \u00a0\u200b\n"):      # see EMPTY
             out.append({**l, "runs": [], "raw": l["runs"]}); continue
+        if dividers and l["kind"] == "p" and whole == "\n\n":
+            out.append({**l, "kind": "hr", "runs": [], "raw": []}); continue
         if not whole.strip("\n") and l["kind"] == "p" and whole.count("\n") > 1:
             out += [{**l, "runs": [], "raw": []} for _ in range(whole.count("\n"))]; continue
         runs = l["runs"]
@@ -120,6 +123,25 @@ def with_tags(l, t):
             for part in re.split(r"(\n)", text):
                 if part: out.append((next(names), frozenset("#"), None) if part == "\n" else (part, f, h))
         return out
+MD_TAG = re.compile(r"(?:^|(?<=[\s*~=\ufffc]))#[^\s#*~\ufffc]+")
+def hidden_tags(md):
+    """{key of a line's text without its tags: tag names}, from the Markdown: the body doesn't show every tag."""
+    out = {}
+    for line in md.split("\n"):
+        names = MD_TAG.findall(line)
+        if names:
+            text = re.sub(r"^\s*(?:[-*+] (?:\[[ x]\] )?|\d+\. |#+ |> )", "", MD_TAG.sub("", line))
+            have = out.setdefault(quote_key(text), [])
+            have += [n for n in names if n not in have]
+    return out
+def fill_tags(l, names):
+    """The runs with each <br> replaced by the next of `names`, or None if their number differs."""
+    raw = l["raw"]
+    for runs in (raw, raw[:-1] if raw and raw[-1][0] == "\n" else []):
+        if sum(r[0].count("\n") for r in runs) == len(names):
+            left = iter(names)
+            return [(next(left), frozenset("#"), None) if part == "\n" else (part, f, h)
+                    for t, f, h in runs for part in re.split(r"(\n)", t) if part]
 def row_text(row):
     """A table row as the body shows it: cells separated by tabs, their lines by line breaks."""
     return "\t".join("\n".join(txt(l) for l in cell) for cell in row)
@@ -128,7 +150,7 @@ def height(l):
     return sum(row_text(r).count("\n") + 1 for r in l["rows"]) if l["kind"] == "table" else 1
 def soft_break(l):
     return "a line break made with Shift-Return in '" + " / ".join(re.split(r"[\n\u2028]", txt(l).strip())) + "'"
-def align(lines, b, quotes):
+def align(lines, b, quotes, hidden):
     out, b = [], iter(b)
     for l in lines:
         if l["kind"] == "table":
@@ -140,7 +162,11 @@ def align(lines, b, quotes):
         s = next(b); l = dict(l); m = MARK.match(s) if l["kind"] == "li" else None
         if l["kind"] == "li" and not m: raise Unsupported(f"no list marker in {s!r}")
         l["mark"], t = (m.group(1), m.group(2) or "") if m else ("", s)
-        if l["kind"] != "hr" and norm(t) != norm(txt(l)):
+        if l["kind"] == "hr" and norm(t): raise Unsupported(f"text differs: {t!r} / a divider")
+        names = hidden.get(quote_key(txt(l)), []) if quote_key(txt(l)) else []
+        squeeze = lambda x: re.sub(r"\s+", "", norm(x))
+        if names and squeeze(t) == squeeze(txt(l)) and fill_tags(l, names): l["runs"] = fill_tags(l, names)
+        elif l["kind"] != "hr" and norm(t) != norm(txt(l)):
             again = MARK.match(t) if m else None      # the body sometimes shows an item's marker twice
             if again and again.group(1) == l["mark"]: t = again.group(2) or ""
             if norm(t) != norm(txt(l)):
@@ -156,16 +182,33 @@ def align(lines, b, quotes):
     return out
 # A typed ">" is exported like a quote; its own text starts with ">", a quote's text doesn't.
 quote_key = lambda t: re.sub(r"[^\w>]|_", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t))
+def with_hidden(lines, hidden, html):
+    """The lines, plus one with the tags that stand alone and that the body doesn't show."""
+    known, seen = {t for l in lines for t, f, _ in l["runs"] if "#" in f}, decode(re.sub(r"<[^>]+>", "\n", html))
+    alone = []
+    for key, names in hidden.items():
+        for n in names:
+            if n in known or n in seen or n in alone: continue
+            if key: raise Unsupported(f"can't tell where the tag {n} is")
+            alone.append(n)
+    return lines + ([{"kind": "p", "depth": 0, "mark": "", "runs": [(n, frozenset("#"), None) for n in alone]}] if alone else [])
 def read(html, body, md):
     """(number of empty lines under the title, the lines below them)."""
     lines, b = parse_html(html)[1:], body.split("\n")
+    typed, rule = [txt(l).strip() for l in lines].count("---"), lambda ls: [l["kind"] for l in ls].count("hr")
+    made = parse_html(html, True)[1:]
+    if rule(made) > rule(lines) and [l.strip() for l in md.split("\n")].count("---") - typed >= rule(made): lines = made
     while b and not b[0].strip(" \u00a0"): b.pop(0)
     while b and not b[-1].strip(): b.pop()
+    text = b
     quotes = {quote_key(l[2:]) for l in md.split("\n") if l.startswith("> ")} - {""}
     blank = lambda l: l["kind"] == "p" and not txt(l).strip()
+    hidden = hidden_tags(md)
     lead = next((i for i, l in enumerate(lines) if not blank(l)), len(lines))
     error = None
-    for first in range(lead, -1, -1):           # a line with only a tag looks empty in the HTML
+    # A line with only a tag looks empty in the HTML; the body shows a divider as an empty line, or, on top, not at all.
+    for first, top in [(f, t) for f in range(lead, -1, -1) for t in range(1 + rule(lines[f:f + 1]))]:
+        b = [""] * top + text
         used = end = 0                          # body lines up to the last line that isn't blank
         for i, l in enumerate(lines[first:]):
             used += height(l)
@@ -173,7 +216,7 @@ def read(html, body, md):
         if not end: need = 0
         if need < len(b): continue
         # The body's last lines are missing if they show nothing: rules and empty table rows. align() checks the rest.
-        try: return first, align(lines[first:first + end], b + [""] * (need - len(b)), quotes)
+        try: return first, with_hidden(align(lines[first:first + end], b + [""] * (need - len(b)), quotes, hidden), hidden, html)
         except Unsupported as e: error = error or e
     broken = next((l for l in lines if l["kind"] != "table" and "\n" in txt(l).strip()), None)
     raise error or Unsupported(soft_break(broken) if broken else f"{len(lines)} lines in the HTML, {len(b)} in the body")
@@ -220,16 +263,27 @@ def table(rows):
         return "&#10;".join(lines) or EMPTY
     out = ["| " + " | ".join(map(cell, r)) + " |" for r in rows]
     return "\n".join([out[0], "|" + " - |" * len(rows[0])] + out[1:])
-def blocks(lines):
-    """Markdown pieces to append one after the other: a piece ends where Markdown would run two lines together."""
+def check_writable(lines):
+    """Raise Unsupported for settled lines that Notes doesn't import as they are."""
+    kinds = [l["kind"] for l in lines]
+    if ("hr", "hr") in zip(kinds, kinds[1:]): raise Unsupported("two dividers in a row")
+    if kinds[-2:] == ["li", "hr"]: raise Unsupported("a divider as the last line, right below a list")
+def top_and_blocks(lines, first):
+    """(HTML to put below the title, Markdown pieces to append to it) for `lines` under `first` empty lines."""
+    rules = next((i for i, l in enumerate(lines) if l["kind"] != "hr"), len(lines))
+    # Appending a divider to the title adds an empty line above it; appending text takes up one empty line.
+    if rules: return "\n<div><br></div>" * first + "\n<div><hr></div>" * rules, blocks(lines, rules)
+    return "\n<div><br></div>" * (first + 1 if first else 0), blocks(lines)
+def blocks(lines, start=0):
+    """Markdown pieces for lines[start:], to append one after the other: a piece ends where Markdown would run two lines together."""
     out, prev, solid_before = [[]], "blank", False
-    for i, l in enumerate(lines):
+    for i, l in enumerate(lines[start:], start):
         k = l["kind"]
         empty = k not in ("hr", "li", "table") and not txt(l).strip()
-        solid = empty and "table" in [x["kind"] for x in lines[max(0, i - 1):i + 2]]
+        solid = empty and bool({"table", "hr"} & {x["kind"] for x in lines[max(0, i - 1):i + 2]})
         group = "table" if k == "table" else "text" if solid else "hr" if k == "hr" else "blank" if not txt(l).strip() and k != "li" else "list" if k == "li" else k if k in ("code", "quote") else "text"
         if prev == "code" and group != "code": out[-1].append("```")
-        if prev == "table" or (group == "table" and not solid_before) or (prev in ("list", "quote") and group == "text") or \
+        if (prev == "table" and group != "hr") or (group == "table" and not solid_before) or (prev in ("list", "quote") and group == "text") or \
            (prev == "text" and group == "list" and l["mark"][0].isdigit() and l["mark"] != "1."): out.append([])
         if group == "code" and prev != "code": out[-1].append("```")
         if group == "table": s = "\n" + table(l["rows"])
