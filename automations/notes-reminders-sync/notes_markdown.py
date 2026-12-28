@@ -126,6 +126,8 @@ def row_text(row):
 def height(l):
     """Number of lines the body has for this one."""
     return sum(row_text(r).count("\n") + 1 for r in l["rows"]) if l["kind"] == "table" else 1
+def soft_break(l):
+    return "a line break made with Shift-Return in '" + " / ".join(re.split(r"[\n\u2028]", txt(l).strip())) + "'"
 def align(lines, b, quotes):
     out, b = [], iter(b)
     for l in lines:
@@ -143,9 +145,10 @@ def align(lines, b, quotes):
             if again and again.group(1) == l["mark"]: t = again.group(2) or ""
             if norm(t) != norm(txt(l)):
                 tagged = with_tags(l, t)
+                if tagged is None and "\n" in txt(l).strip(): raise Unsupported(soft_break(l))
                 if tagged is None: raise Unsupported(f"text differs: {t!r} / {txt(l)!r}")
                 l["runs"] = tagged
-        if "\n" in txt(l) or "\u2028" in txt(l): raise Unsupported(f"line break inside {t!r}")
+        if "\n" in txt(l) or "\u2028" in txt(l): raise Unsupported(soft_break(l))
         l["runs"] = importable(l["runs"])
         if l["kind"] == "p" and quote_key(txt(l)) in quotes: l["kind"] = "quote"
         elif l["kind"] == "p" and txt(l).strip() and all("t" in r[1] or not r[0].strip() for r in l["runs"]): l["kind"] = "code"
@@ -172,7 +175,8 @@ def read(html, body, md):
         # The body's last lines are missing if they show nothing: rules and empty table rows. align() checks the rest.
         try: return first, align(lines[first:first + end], b + [""] * (need - len(b)), quotes)
         except Unsupported as e: error = error or e
-    raise error or Unsupported(f"{len(lines)} lines in the HTML, {len(b)} in the body")
+    broken = next((l for l in lines if l["kind"] != "table" and "\n" in txt(l).strip()), None)
+    raise error or Unsupported(soft_break(broken) if broken else f"{len(lines)} lines in the HTML, {len(b)} in the body")
 def settle(lines):
     """(lines as they can be written, tag names). Markdown can't hold tags: they are added to the note afterwards,
     which puts them at its end. A tag inside a sentence also stays as plain text."""

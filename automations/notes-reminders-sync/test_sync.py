@@ -215,6 +215,62 @@ class FakeNotes:
         self.n["bridge"] = (body, "")
 
 
+class WarnTest(unittest.TestCase):
+    def setUp(self):
+        self.dir, self.sent = tempfile.TemporaryDirectory(), []
+        nrs.SUPPORT_DIR, self.notify, nrs.notify = self.dir.name, nrs.notify, self.sent.append
+
+    def tearDown(self):
+        nrs.notify = self.notify
+        self.dir.cleanup()
+
+    def warned(self, n, missing=False):
+        """The notifications of one run."""
+        self.sent.clear()
+        nrs.sync([n], [], {}, NOW)
+        nrs.warn([n], missing)
+        return list(self.sent)
+
+    def broken(self, **kw):
+        n = note("a", "[ ] T @re", **kw)
+        del n["bridge"]
+        return {**n, "bridge_error": "shares its title with other notes (2)"}
+
+    def test_same_title_once_until_it_comes_back(self):
+        msg = ["'a' isn't written: it shares its title with other notes (2)"]
+        self.assertEqual(self.warned(self.broken()), msg)
+        self.assertEqual(self.warned(self.broken()), [])
+        self.assertEqual(self.warned(self.broken(modified=NOW.isoformat())), [])
+        self.assertEqual(self.warned(self.broken()), [])
+        self.assertEqual(self.warned(note("a", "[ ] T @re")), [])
+        self.assertEqual(self.warned(self.broken()), msg)
+
+    def test_content_that_cannot_be_converted(self):
+        def with_html(old, new, body=None):
+            n = note("a", "[ ] T @re", "x")
+            self.assertIn(old, n["body"])
+            n["body"] = n["body"].replace(old, new, 1)
+            n["bridge"] = (body or n["bridge"][0], "")
+            return n
+        cell = "<div><object><table><tbody><tr><td>{}</td></tr></tbody></table></object><br></div>".format
+        for i, (n, why) in enumerate(((with_html("<h1>a", "<h1>a <br>b"), "in the title"),
+                       (with_html("<div>x</div>", "<div>x<br>y</div>"), "Shift-Return in 'x / y'"),
+                       (with_html("<div>x</div>", "<div>x<br>y</div>", "\t◦\tT @re\nx\ny\n" + nrs.MARKER), "Shift-Return in 'x / y'"),
+                       (with_html("<div>x</div>", "<div>x\u2028y</div>", "\t◦\tT @re\nx\u2028y\n" + nrs.MARKER), "Shift-Return in 'x / y'"),
+                       (with_html("<div>x</div>", cell("<ul><li>x</li></ul>")), "a list, heading or line in a table"),
+                       (with_html("<div>x</div>", cell("<div>x <br> y</div>")), "a tag or line break in a table"))):
+            with self.subTest(why):
+                n["id"] = str(i)
+                sent = self.warned(n)
+                self.assertEqual(len(sent), 1)
+                self.assertIn(why, sent[0])
+
+    def test_missing_shortcut_is_one_warning(self):
+        n = {**self.broken(), "bridge_error": "needs the Shortcut"}
+        self.assertEqual(len(self.warned(n, missing=True)), 1)
+        self.assertEqual(self.warned(n, missing=True), [])
+
+
 class WriteTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

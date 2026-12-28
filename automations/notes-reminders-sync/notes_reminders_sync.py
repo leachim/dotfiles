@@ -60,6 +60,7 @@ CLEANUP_RATIO_MIN = 3      # ...once more than this many would be completed in o
 
 SUPPORT_DIR = os.path.expanduser("~/Library/Application Support/notes-reminders-sync")
 PENDING_DIR = "pending"    # in SUPPORT_DIR: notes being written; a file left here is a write that failed
+WARNED_FILE = "warned.json"  # in SUPPORT_DIR: {note id: problem} already notified about
 STATE_FILE = "state.json"  # in SUPPORT_DIR: {ID: done} as of the last run
 
 DRY_RUN = "--dry-run" in sys.argv
@@ -600,6 +601,23 @@ def recover():
     return intact
 
 
+def warn(notes, shortcut_missing=False):
+    """Notify about each problem that keeps a note from being written: once, and again if it changes or comes back."""
+    known, problems = load_json(path(WARNED_FILE), {}), {}
+    if shortcut_missing:
+        problems["shortcut"] = f"The Shortcut '{ns.NAME}' is missing, so notes aren't written. Run notes_shortcut.py install."
+    for n in notes:
+        if not shortcut_missing and n.get("bridge_error") and n["blocked"] == n["bridge_error"]:
+            problems[n["id"]] = f"'{n['name']}' isn't written: it {n['blocked']}"
+        elif n["blocked"] and n["id"] in known:         # e.g. just edited: can't tell yet
+            problems[n["id"]] = known[n["id"]]
+    for key, msg in problems.items():
+        if known.get(key) != msg:
+            notify(msg)
+    if problems != known and not DRY_RUN:
+        save_json(path(WARNED_FILE), problems)
+
+
 def main():
     if "--print-regex" in sys.argv:
         print("(?im)" + LINE_PATTERN)
@@ -614,14 +632,15 @@ def main():
     if rems is None:
         notify(f"Reminders list '{REMINDER_LIST}' not found. Skipping this run.")
         return
-    if not ns.installed():
-        notify(f"The Shortcut '{ns.NAME}' is missing: run notes_shortcut.py install. Notes are not written until then.")
+    missing = not ns.installed()
+    if missing:
         for n in notes:
             n["bridge_error"] = "needs the Shortcut"
     else:
         for n in notes:
             read_bridge(n)
     plan = sync(notes, rems, load_json(path(STATE_FILE), {}))
+    warn(notes, missing)
     for entry in plan["log"]:
         print(("[dry-run] " if DRY_RUN else "") + entry)
     if DRY_RUN:
