@@ -171,6 +171,8 @@ def align(lines, b, quotes, hidden):
             if again and again.group(1) == l["mark"]: t = again.group(2) or ""
             if norm(t) != norm(txt(l)):
                 tagged = with_tags(l, t)
+                if tagged is None and l["kind"] == "p" and not txt(l).strip() and re.fullmatch(TAG_NAME, norm(t).strip()):
+                    tagged = [(norm(t).strip(), frozenset("#"), None)]      # typed text would be in the HTML
                 if tagged is None and "\n" in txt(l).strip(): raise Unsupported(soft_break(l))
                 if tagged is None: raise Unsupported(f"text differs: {t!r} / {txt(l)!r}")
                 l["runs"] = tagged

@@ -384,6 +384,11 @@ class MarkdownTest(unittest.TestCase):
 
     def test_first_line_with_only_a_tag(self):
         self.assertEqual(nm.read("<div>T</div><div><br></div><div><br></div><div>x</div>", "#one\nx", "")[0], 1)
+        # A tag alone on a line that the HTML shows as empty.
+        for gap, body in (("<div><br><br></div>", "a\n#one\n\nb"), ("<div><br><br></div>", "a\n\n#one\nb"), ("<div></div>", "a\n#one\nb")):
+            self.assertEqual(self.md(f"<div>a</div>\n{gap}\n<div>b</div>", body)[1], ["#one"])
+        with self.assertRaises(nm.Unsupported):
+            self.md("<div>a</div>\n<div><br><br></div>\n<div>b</div>", "a\n#one more\n\nb")
 
     def test_dividers_made_in_notes_and_the_tag_below(self):
         gap = "<div><br></div>\n"
