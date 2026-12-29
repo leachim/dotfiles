@@ -124,13 +124,14 @@ def with_tags(l, t):
                 if part: out.append((next(names), frozenset("#"), None) if part == "\n" else (part, f, h))
         return out
 MD_TAG = re.compile(r"(?:^|(?<=[\s*~=\ufffc]))#[^\s#*~\ufffc]+")
+MD_LEAD = re.compile(r"^\s*(?:[-*+] (?:\[[ x]\] )?|\d+\. |#+ |> )")
 def hidden_tags(md):
     """{key of a line's text without its tags: tag names}, from the Markdown: the body doesn't show every tag."""
     out = {}
     for line in md.split("\n"):
         names = MD_TAG.findall(line)
         if names:
-            text = re.sub(r"^\s*(?:[-*+] (?:\[[ x]\] )?|\d+\. |#+ |> )", "", MD_TAG.sub("", line))
+            text = MD_LEAD.sub("", MD_TAG.sub("", line))
             have = out.setdefault(quote_key(text), [])
             have += [n for n in names if n not in have]
     return out
@@ -184,6 +185,13 @@ def align(lines, b, quotes, hidden):
     return out
 # A typed ">" is exported like a quote; its own text starts with ">", a quote's text doesn't.
 quote_key = lambda t: re.sub(r"[^\w>]|_", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t))
+def note_link(lines, md):
+    """The first line with a link that shows another note's title, or None. The HTML leaves it out; the Markdown has
+    its text followed by U+FFFC, as it has for a tag."""
+    known = {quote_key(txt(l)) for l in lines}
+    for line in md.split("\n"):
+        text = MD_LEAD.sub("", MD_TAG.sub("", line))
+        if "\ufffc" in text and quote_key(text) and quote_key(text) not in known: return norm(text).strip(" *~=")
 def with_hidden(lines, hidden, html):
     """The lines, plus one with the tags that stand alone and that the body doesn't show."""
     known, seen = {t for l in lines for t, f, _ in l["runs"] if "#" in f}, decode(re.sub(r"<[^>]+>", "\n", html))
@@ -221,6 +229,8 @@ def read(html, body, md):
         # The body's last lines are missing if they show nothing: rules and empty table rows. align() checks the rest.
         try: return first, with_hidden(align(lines[first:first + end], b + [""] * (need - len(b)), quotes, hidden), hidden, html)
         except Unsupported as e: error = error or e
+    link = note_link(lines, md)
+    if link: raise Unsupported(f"a link to another note in '{link}': give the link a name other than the note's title")
     broken = next((l for l in lines if l["kind"] != "table" and "\n" in txt(l).strip()), None)
     raise error or Unsupported(soft_break(broken) if broken else f"{len(lines)} lines in the HTML, {len(b)} in the body")
 def settle(lines):

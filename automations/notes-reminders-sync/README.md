@@ -71,6 +71,7 @@ To write to a note, the Mac clears it below the title and fills it again from Ma
 - **Tags** move to the end of the note; a tag inside a sentence also stays there as plain text.
 - **Tables:** text in a table is never a task.
 - **Images, files, scans, drawings:** the Mac skips notes that contain them (no IDs or ticks get written there). The same goes for a list or tag inside a table, and for anything else the converter doesn't recognise.
+- **Links to other notes** need a name of their own: press Cmd-K, pick the note, turn off **Use Note Title as Name** and type a name. The Mac skips a note with a link that shows the other note's title, because it can't see where that link goes.
 - **Titles:** a synced note needs a title no other note has, or the Mac skips it.
 - **Locked notes:** the Mac can't read them, so their lines look deleted and their reminders get completed.
 
@@ -129,7 +130,7 @@ launchctl bootout gui/$(id -u)/local.notes-reminders-sync                  # sto
 - A note is re-checked just before it's written, and skipped if it changed in the meantime.
 - Content being written is saved in `~/Library/Application Support/notes-reminders-sync/pending/` until the note has been compared. After a crash, the next run finishes the job. If a note can't be put right, a notification names the file, and nothing syncs until the note is fixed and the file deleted.
 - `state.json` in the same folder remembers which tasks were done at the last run.
-- Every run shows a notification for each note that can't be written because it is locked, it has an attachment (tables don't count) or no title line, its title isn't unique, its content can't be converted (e.g. a list or tag inside a table, a tag in the title, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. A note edited in the last 10 minutes isn't reported. A run that fails is notified too.
+- Every run shows a notification for each note that can't be written because it is locked, it has an attachment (tables don't count) or no title line, its title isn't unique, its content can't be converted (e.g. a list or tag inside a table, a tag in the title, a link that shows another note's title, a line break made with Shift-Return), or Shortcuts can't read it, and when Notes Sync Bridge is missing. A note edited in the last 10 minutes isn't reported. A run that fails is notified too.
 - If no marked notes are found, or the Todo list is missing, the run is skipped with a notification.
 - The script refuses to complete more than half of your open synced reminders in one run (it shows a notification instead).
 - It only completes or reopens reminders, never deletes them, so a mistake can be undone.

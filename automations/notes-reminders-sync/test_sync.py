@@ -445,6 +445,18 @@ class MarkdownTest(unittest.TestCase):
         t = "<div><object><table><tbody><tr><td><br></td><td><br></td></tr></tbody></table></object><br></div>"
         self.assertEqual(self.md("<div>s</div>\n" + t, "s\n\t\n"), (["s  ", "\n| &nbsp; | &nbsp; |\n| - | - |"], []))
 
+    def test_links_to_other_notes(self):
+        url = "applenotes:note/5b93bf54-cc2f?ownerIdentifier=_87f5"
+        self.assertEqual(self.md(f'<div>see <a href="{url}">My agenda</a></div>', "see My agenda"), ([f"see [My agenda]({url})  "], []))
+        # Without a name of its own the link is missing in the HTML.
+        for html_body, body, md, line in (
+                ("<div>a</div>\n<div><br><br></div>\n<div><hr/></div>\n<div>b</div>", "a\nAgenda\n\nb", "a  \nAgenda\ufffc  \n\n---\n\ufffc  \nb  ", "Agenda"),
+                ("<ol>\n<li>see <br> now</li>\n</ol>", "\t1.\tsee Agenda now", "1. see Agenda\ufffc now  ", "see Agenda now")):
+            with self.assertRaisesRegex(nm.Unsupported, f"a link to another note in '{line}'"):
+                self.md(html_body, body, md)
+        with self.assertRaisesRegex(nm.Unsupported, "Shift-Return"):    # a tag elsewhere is no such link
+            self.md("<div>x <br> y</div>\n<div>a<br>b</div>", "x #one y\na\nb", "x #one\ufffc y  \na  \nb  ")
+
     def test_what_does_not_fit_together_is_refused(self):
         with self.assertRaises(nm.Unsupported):
             self.md("<div>a</div>", "b")
