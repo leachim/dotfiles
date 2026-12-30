@@ -52,16 +52,22 @@ local targets = {
 }
 
 -- Ghostty's AppleScript interface lists tabs in every window, including fullscreen
--- ones on other desktops, which the accessibility API does not.
+-- ones on other desktops, which the accessibility API does not. Windows are
+-- addressed by id because their positions are front to back and change as soon as one
+-- is raised. The window is activated before the tab is selected because raising a
+-- background tab can open it on the current desktop. The plain `activate` is needed
+-- when another app is in front: macOS can refuse Ghostty activating itself.
+-- Returns false if no tab matches; a script error is shown here.
 local function focusGhosttyTab(name)
-  local ok, found = hs.osascript.applescript(string.format([[
+  local ok, found, err = hs.osascript.applescript(string.format([[
     tell application "Ghostty"
-      repeat with w in windows
+      repeat with windowID in (get id of every window)
+        set w to window id (contents of windowID)
         repeat with t in tabs of w
           if name of t contains "%s" then
-            select tab t
             activate window w
             activate
+            if not (selected of t) then select tab t
             return true
           end if
         end repeat
@@ -69,7 +75,11 @@ local function focusGhosttyTab(name)
     end tell
     return false
   ]], name))
-  return ok and found
+  if not ok then
+    hs.alert.show("Ghostty script failed: " .. hs.inspect(err), 8)
+    return true
+  end
+  return found
 end
 
 local function focusTarget(t)
