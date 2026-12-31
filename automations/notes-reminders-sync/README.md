@@ -67,7 +67,7 @@ Pay rent @remind                                  (no due date; @re works too)
 To write to a note, the Mac clears it below the title and fills it again from Markdown. It then reads the note back, compares it, and restores the old content if anything differs.
 
 - **Kept:** checklists with their ticks, dashed, bulleted and numbered lists, nesting, headings, block quotes, links, bold, italic, strikethrough, highlights, tables, dividers, empty lines.
-- **Lost:** underline and text colour. Email addresses become links. Two dividers in a row get an empty line in between.
+- **Lost:** underline and text colour. Email addresses become links. Two dividers in a row get an empty line in between. A list item indented without an item one level above it moves left.
 - **Tags** move to the end of the note; a tag inside a sentence also stays there as plain text.
 - **Tables:** text in a table is never a task.
 - **Images, files, scans, drawings:** the Mac skips notes that contain them (no IDs or ticks get written there). The same goes for a list or tag inside a table, and for anything else the converter doesn't recognise.

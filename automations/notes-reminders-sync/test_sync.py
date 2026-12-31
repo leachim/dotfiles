@@ -366,6 +366,20 @@ class MarkdownTest(unittest.TestCase):
     def test_text_right_after_a_list_is_appended_separately(self):
         self.assertEqual(self.md("<ul>\n<li>a</li>\n</ul>\n<div>b</div>", "◦\ta\nb"), (["- [ ] a  ", "b  "], []))
 
+    def test_items_indented_without_a_parent_move_left(self):
+        def written(*items):
+            lines = [{"kind": "li" if m else "p", "depth": d, "mark": m, "runs": [(t, frozenset(), None)] if t else []} for m, d, t in items]
+            return nm.blocks(nm.settle(lines)[0])
+        self.assertEqual(written(("⁃", 1, "a"), ("⁃", 2, "b"), ("•", 1, "c")), ["- a  \n    - b  \n* c  "])
+        self.assertEqual(written(("", 0, "t"), ("⁃", 1, "a")), ["t  \n- a  "])
+        self.assertEqual(written(("⁃", 0, "a"), ("", 0, "t"), ("", 0, ""), ("⁃", 1, "b")), ["- a  ", "t  \n  \n- b  "])
+        self.assertEqual(written(("•", 0, "a"), ("•", 2, "b"), ("•", 2, "c"), ("•", 1, "d")), ["* a  \n    * b  \n    * c  \n    * d  "])
+        self.assertEqual(written(("⁃", 0, "a"), ("", 0, ""), ("⁃", 1, "b")), ["- a  \n  \n    - b  "])     # an empty line keeps the parent
+
+    def test_empty_list_items_are_kept(self):
+        self.assertEqual(self.md("<div>t</div>\n<ul>\n<li><br></li>\n<li>b</li>\n<li><br></li>\n</ul>", "t\n\t⁃\t\n\t⁃\tb\n\t◦\t"),
+                         (["t  \n- &nbsp;  \n- b  \n- [ ] &nbsp;  "], []))
+
     def test_quotes_come_from_the_export_and_a_typed_sign_does_not_count(self):
         self.assertEqual(self.md("<div>q</div>\n<div><br></div>\n<div>&gt t</div>", "q\n\n> t", "> q  \n  \n> t  "),
                          (["> q  \n  \n\\> t  "], []))

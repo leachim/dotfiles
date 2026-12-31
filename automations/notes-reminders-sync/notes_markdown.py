@@ -233,10 +233,22 @@ def read(html, body, md):
     if link: raise Unsupported(f"a link to another note in '{link}': give the link a name other than the note's title")
     broken = next((l for l in lines if l["kind"] != "table" and "\n" in txt(l).strip()), None)
     raise error or Unsupported(soft_break(broken) if broken else f"{len(lines)} lines in the HTML, {len(b)} in the body")
+def attach(lines):
+    """The lines with each list item at most one level below the item it belongs to: Notes imports an item that is
+    indented further, or that has no item above it, as text. Empty lines don't end a list."""
+    out, above = [], []
+    for l in lines:
+        if l["kind"] == "li":
+            while above and above[-1] >= l["depth"]: above.pop()
+            above.append(l["depth"])
+            l = {**l, "depth": len(above) - 1}
+        elif l["kind"] != "p" or txt(l).strip(): above = []
+        out.append(l)
+    return out
 def settle(lines):
     """(lines as they can be written, tag names). Markdown can't hold tags: they are added to the note afterwards,
     which puts them at its end. A tag inside a sentence also stays as plain text. Two dividers in a row get an empty
-    line in between, which Notes adds anyway, except right below the title."""
+    line in between, which Notes adds anyway, except right below the title. For list items see attach()."""
     tags, out = [], []
     for l in lines:
         names = [t for t, f, _ in l["runs"] if "#" in f]
@@ -254,7 +266,7 @@ def settle(lines):
         if l["kind"] == "hr" and spaced and spaced[-1]["kind"] == "hr" and any(x["kind"] != "hr" for x in spaced):
             spaced.append({"kind": "p", "depth": 0, "mark": "", "runs": []})
         spaced.append(l)
-    return spaced, tags
+    return attach(spaced), tags
 def esc(t):                         # "==" marks text even when escaped, so an invisible character goes in between
     return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", t).replace("\u200b", "").replace("\\=\\=", "\\=&#8203;\\=").replace("\\=\\=", "\\=&#8203;\\=")
 def inline(runs, cell=False):
@@ -273,7 +285,7 @@ def inline(runs, cell=False):
         out += a + s + z
     lead = len(out) - len(out.lstrip(" \u00a0"))
     return "&nbsp;" * lead + out[lead:].rstrip()
-EMPTY = "&nbsp;"                    # makes an empty line or cell that Notes would otherwise drop
+EMPTY = "&nbsp;"                    # makes an empty line, list item or cell that Notes would otherwise drop
 def table(rows):
     """Its first row is the header, which Notes shows like any other row."""
     def cell(c):
@@ -305,7 +317,7 @@ def blocks(lines, start=0):
         elif group == "blank": s = "  "
         elif group == "list":
             m = {"◦": "- [ ]", "✓": "- [x]", "⁃": "-", "•": "*"}.get(l["mark"], l["mark"])
-            s = "    " * l["depth"] + f"{m} {inline(l['runs'])}  "
+            s = "    " * l["depth"] + f"{m} {inline(l['runs']) or EMPTY}  "
         elif group == "hr": s = "\n---\n"
         elif group == "code": s = txt(l)
         else: s = {"h1": "# ", "h2": "## ", "h3": "### ", "quote": "> "}.get(k, "") + inline(l["runs"]) + "  "
