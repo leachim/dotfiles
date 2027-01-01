@@ -30,7 +30,7 @@ Bootstrap will prompt you for:
    - Claude Code config
    - Codex CLI config
    - Ghostty config (links ~/.config/ghostty; the app comes from the Brewfile)
-   - Hammerspoon config (links ~/.hammerspoon/init.lua; macOS only, the app comes from the Brewfile)
+   - Hammerspoon config (links ~/.config/Hammerspoon2/init.js; macOS only, the app comes from the Brewfile)
    - Each automation in `automations/` (launchd agents, hourly, the update daily; macOS only), one prompt per automation
    - opencode config (Linux only)
    - Antigravity CLI (agy) and its config
@@ -78,7 +78,7 @@ an app's own updater gets that day to catch up.
 ├── opencode/          opencode config (opencode.jsonc, agents, commands)
 ├── antigravity/       Antigravity CLI (agy) installer and config (settings.json, hooks.json)
 ├── ghostty/           Ghostty config (linked to ~/.config/ghostty)
-├── hammerspoon/       Hammerspoon config (init.lua linked into ~/.hammerspoon)
+├── hammerspoon/       Hammerspoon 2 config (init.js linked into ~/.config/Hammerspoon2)
 ├── git/               Git config, aliases, completion
 ├── homebrew/          Brewfile and install script
 ├── hosts/             Role-specific config (mac.sh, linux-desktop.sh, hpc.sh)

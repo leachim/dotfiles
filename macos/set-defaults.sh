@@ -180,8 +180,8 @@ defaults write com.apple.commerce AutoUpdate -bool true
 
 # Hammerspoon, Spokenly and Vorssaint check for updates themselves and install
 # them right away; script/update does not upgrade them
-defaults write org.hammerspoon.Hammerspoon SUEnableAutomaticChecks -bool true
-defaults write org.hammerspoon.Hammerspoon SUAutomaticallyUpdate -bool true
+defaults write net.tenshu.Hammerspoon-2 SUEnableAutomaticChecks -bool true
+defaults write net.tenshu.Hammerspoon-2 SUAutomaticallyUpdate -bool true
 defaults write app.spokenly SUEnableAutomaticChecks -bool true
 defaults write app.spokenly SUAutomaticallyUpdate -bool true
 defaults write com.vorssaint.utils autoCheckUpdates -bool true

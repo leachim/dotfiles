@@ -50,7 +50,7 @@ cask 'gcloud-cli' if OS.mac?
 cask 'ghostty' if OS.mac?
 cask 'google-chrome' if OS.mac?
 cask 'google-drive' if OS.mac?
-cask 'hammerspoon' if OS.mac?
+cask 'hammerspoon/tap/hammerspoon2' if OS.mac?
 cask 'iterm2' if OS.mac?
 cask 'maccy' if OS.mac?
 cask 'nordvpn' if OS.mac?
