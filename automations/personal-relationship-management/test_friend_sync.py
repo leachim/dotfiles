@@ -544,5 +544,15 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(list(b.reminders), ["r"])
         self.assertEqual(b.reminders["r"]["body"].splitlines(), ["mine", other, self.LINK + "Anna&id=n1"])
 
+
+class AwakeTest(unittest.TestCase):
+    def test_nothing_is_synced_too_soon_after_waking_except_in_a_dry_run(self):
+        for args, awake, runs in (([], False, 0), ([], True, 1), (["--dry-run"], False, 1)):
+            with self.subTest(args=args, awake=awake), mock.patch.object(fs.nrs, "awake_long_enough", lambda: awake), \
+                    mock.patch.object(fs, "sync") as sync:
+                self.assertEqual(fs.main(args), 0)
+                self.assertEqual(sync.call_count, runs)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -843,6 +843,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                  log_history=a.log_history)
     if a.state:
         cfg.state_path = a.state
+    if not a.dry_run and not nrs.awake_long_enough():
+        return 0
     try:
         sync(cfg, dry_run=a.dry_run, force=a.force, log=lambda s: print(s, flush=True))
     except Exception:  # already logged by sync()

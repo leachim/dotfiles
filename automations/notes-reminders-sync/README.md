@@ -109,7 +109,7 @@ The script runs from this repo (`~/.dotfiles/automations/notes-reminders-sync/`)
    ```
    ~/.dotfiles/automations/notes-reminders-sync/install.sh
    ```
-   It writes `~/Library/LaunchAgents/local.notes-reminders-sync.plist` and loads it. The script then runs at five minutes to every hour; an hour missed while the Mac was asleep is run once on wake. Running the installer again changes nothing unless the plist it writes differs from the installed one or the agent isn't loaded.
+   It writes `~/Library/LaunchAgents/local.notes-reminders-sync.plist` and loads it. The script then runs at five minutes to every hour; it does nothing until the Mac has been awake for 30 minutes. Running the installer again changes nothing unless the plist it writes differs from the installed one or the agent isn't loaded.
 
    On its first background run macOS asks for permission again, this time for **python3**. If the log shows `-1743` or "not authorized", go to System Settings → Privacy & Security → **Automation** and turn on Notes and Reminders under python3. If it shows `gave no answer`, run Notes Sync Bridge once in the Shortcuts app and allow access to Notes. Then run it again with the kickstart command below.
 
@@ -125,6 +125,7 @@ launchctl bootout gui/$(id -u)/local.notes-reminders-sync                  # sto
 ```
 
 **Safety behaviour**
+- Nothing runs until the Mac has been fully awake for 30 minutes (`AWAKE_MINUTES`), so that iCloud can deliver edits from other devices first. Background wakes during sleep don't count. The log says when a run is skipped; `--dry-run` always runs.
 - Notes edited in the last 10 minutes aren't written to (`QUIET_MINUTES`).
 - Reminders created in the last 15 minutes aren't cleaned up (`GRACE_MINUTES`).
 - A note is re-checked just before it's written, and skipped if it changed in the meantime.

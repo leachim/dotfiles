@@ -215,6 +215,38 @@ class FakeNotes:
         self.n["bridge"] = (body, "")
 
 
+class AwakeTest(unittest.TestCase):
+    BOOT = datetime(2027, 1, 1, 8, 0, tzinfo=timezone.utc)
+
+    def since(self, *events):
+        log = "".join(f"2027-01-01 {t}:00 +0000 {kind:<20}\t{why}\n" for t, kind, why in events)
+        got = nrs.awake_since(log.splitlines(), self.BOOT)
+        return got and f"{got:%H:%M}"
+
+    def test_a_background_wake_does_not_count(self):
+        self.assertIsNone(self.since(("22:00", "Wake", ""), ("23:37", "Sleep", ""), ("23:53", "DarkWake", "")))
+
+    def test_a_full_wake_counts_from_its_own_time(self):
+        self.assertEqual(self.since(("07:00", "Sleep", ""), ("09:15", "DarkWake", ""), ("10:10", "Wake", "DarkWake to FullWake"),
+                                    ("10:11", "Wake Requests", "x"), ("10:12", "Kernel Client Acks", "Sleep")), "10:10")
+
+    def test_falling_back_to_a_background_wake_ends_it(self):
+        self.assertIsNone(self.since(("10:55", "Wake", ""), ("10:56", "Sleep", "Entering DarkWake state")))
+
+    def test_without_sleep_since_the_start_it_counts_from_there(self):
+        self.assertEqual(self.since(), "08:00")
+        self.assertEqual(self.since(("07:00", "Sleep", "")), "08:00")
+
+    def test_nothing_is_read_or_written_too_soon(self):
+        saved = nrs.awake_long_enough, nrs.recover, nrs.load_notes
+        nrs.awake_long_enough = lambda: False
+        nrs.recover = nrs.load_notes = lambda: self.fail("touched Notes")
+        try:
+            nrs.main()
+        finally:
+            nrs.awake_long_enough, nrs.recover, nrs.load_notes = saved
+
+
 class WarnTest(unittest.TestCase):
     def setUp(self):
         self.sent = []

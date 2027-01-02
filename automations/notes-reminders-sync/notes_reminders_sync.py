@@ -53,6 +53,7 @@ HASH_LEN = 10              # title hash length in reminder keys (first N hex of 
 DELETED_FOLDERS = {"Recently Deleted", "Zuletzt gelöscht", "Supprimés récemment",
                    "Eliminati di recente", "Eliminados recientemente"}
 QUIET_MINUTES = 10         # don't write to a note edited in the last N minutes
+AWAKE_MINUTES = 30         # don't run until the Mac has been awake this long, so that iCloud can deliver other devices' edits
 GRACE_MINUTES = 15         # don't clean up reminders created in the last N minutes
 MAX_CLEANUP_RATIO = 0.5    # refuse to complete more than this share of open synced reminders...
 CLEANUP_RATIO_MIN = 3      # ...once more than this many would be completed in one run
@@ -105,6 +106,29 @@ def jxa(script: str):
         raise RuntimeError(f"osascript failed: {p.stderr.strip()}")
     out = p.stdout.strip()
     return json.loads(out) if out else None
+
+
+def awake_since(log, boot):
+    """When the Mac last woke fully, from the lines of `pmset -g log`; None while it sleeps or is in a background wake."""
+    since = boot
+    for line in log:
+        m = re.match(r"(\S+ \S+ [+-]\d{4}) (Sleep|DarkWake|Wake)\s*\t", line)
+        if m:
+            at = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S %z")
+            if at >= boot:
+                since = at if m.group(2) == "Wake" else None
+    return since
+
+
+def awake_long_enough():
+    now = datetime.now(timezone.utc)
+    boot = now - timedelta(seconds=time.clock_gettime(time.CLOCK_MONOTONIC_RAW))
+    log = subprocess.run(["/usr/bin/pmset", "-g", "log"], capture_output=True, text=True, errors="replace", check=True).stdout
+    since = awake_since(log.splitlines(), boot)
+    if since and now - since >= timedelta(minutes=AWAKE_MINUTES):
+        return True
+    print(f"{datetime.now():%Y-%m-%d %H:%M:%S} skipped: the Mac hasn't been awake for {AWAKE_MINUTES} minutes")
+    return False
 
 
 def load_notes():
@@ -657,6 +681,8 @@ def warn(notes, shortcut_missing=False):
 def main():
     if "--print-regex" in sys.argv:
         print("(?im)" + LINE_PATTERN)
+        return
+    if not DRY_RUN and not awake_long_enough():
         return
     if not DRY_RUN and not recover():
         return                                          # a note may lack lines: nothing may be completed because of it

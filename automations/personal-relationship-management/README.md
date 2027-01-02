@@ -92,6 +92,7 @@ Other options: `--notes-folder`, `--list`, `--title "Call {first}"` (`{name}` = 
 
 ## Safety
 
+- **Nothing runs until the Mac has been fully awake for 30 minutes,** so that iCloud can deliver edits from other devices first. `--dry-run` always runs.
 - **When the script can't be sure what a note says, it leaves that friend's reminder as it is.** This covers a locked note, a Frequency or Last contacted it can't read, and a note edited in the last 10 minutes.
 - **A note is only written when it must change:** a completion to record, or a missing `⟦people⟧`. The new date goes where the old one was and keeps its formatting. Checklists with their ticks, lists, links, tables and most formatting are kept; underline and text colour are lost, and tags move to the end. The notes-reminders-sync README has the full list.
 - **Before writing, it checks the note.** It refuses if the note changed since it was read, is locked, has an attachment other than a table, shares its title with any other note, or contains something the converter doesn't recognise. A completion that can't be written leaves the reminder completed; the write is retried every run.
