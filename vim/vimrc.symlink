@@ -26,9 +26,6 @@ set scrolloff=15
 " Leave curser at the point where it was before editing (VimTip1142)
 nmap . .`[
 
-" show full tag (together with ctags)
-set sft
-
 " ignore modelines in files and disable tags lookup
 set nomodeline
 set tags=
