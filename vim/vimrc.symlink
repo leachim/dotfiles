@@ -29,6 +29,10 @@ nmap . .`[
 " show full tag (together with ctags)
 set sft
 
+" ignore modelines in files and disable tags lookup
+set nomodeline
+set tags=
+
 " rodent, begone!
 set mouse=
 
