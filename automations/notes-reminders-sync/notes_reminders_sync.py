@@ -60,6 +60,8 @@ CLEANUP_RATIO_MIN = 3      # ...once more than this many would be completed in o
 
 SUPPORT_DIR = os.path.expanduser("~/Library/Application Support/notes-reminders-sync")
 PENDING_DIR = "pending"    # in SUPPORT_DIR: notes being written; a file left here is a write that failed
+VERSIONS_DIR = "versions"  # in SUPPORT_DIR: each note as it was before a write
+KEEP_DAYS = 30             # how long files in VERSIONS_DIR are kept
 STATE_FILE = "state.json"  # in SUPPORT_DIR: {ID: done} as of the last run
 
 DRY_RUN = "--dry-run" in sys.argv
@@ -321,6 +323,7 @@ def plan_write(note, new, tags, old):
         return None
     (top, blocks), (old_top, old_blocks) = nm.top_and_blocks(new, note["first"]), nm.top_and_blocks(old, note["first"])
     return {"id": note["id"], "name": note["name"], "expected": note["modified"], "tags": tags,
+            "source": [note["body"], *note["bridge"]],
             "head": title.group(0) + top, "blocks": blocks, "want": nm.canon(new),
             "old_head": title.group(0) + old_top, "old_blocks": old_blocks, "old_want": nm.canon(old)}
 
@@ -502,6 +505,30 @@ def load_json(file, default):
         return default
 
 
+def save_version(name, html_body, body="", md=""):
+    """Keep a note's content as Notes gives it. Raises if it can't be saved."""
+    folder, now = path(VERSIONS_DIR), datetime.now()
+    os.makedirs(folder, exist_ok=True)
+    title = re.sub(r"\W+", "_", name)[:60]
+    with open(os.path.join(folder, f"{now:%Y-%m-%d_%H-%M-%S-%f}_{title}.txt"), "x", encoding="utf-8") as f:
+        f.write(f"=== NAME\n{name}\n=== BODY\n{body}\n=== MARKDOWN\n{md}\n=== HTML\n{html_body}\n")
+        f.flush()
+        os.fsync(f.fileno())
+    for old in os.listdir(folder):
+        file = os.path.join(folder, old)
+        if old.endswith(".txt") and os.path.getmtime(file) < now.timestamp() - KEEP_DAYS * 86400:
+            os.remove(file)
+
+
+def save_current(w):
+    """save_version() of the note as it is now, with its ticks if Shortcuts can read it."""
+    try:
+        bridge = ns.read_note(w["name"])
+    except ShortcutError:
+        bridge = ()
+    save_version(w["name"], note_html(w["id"]) or "", *bridge)
+
+
 def plain(want):
     """Tuples as lists, as they come back from a file."""
     return json.loads(json.dumps(want))
@@ -560,11 +587,15 @@ def restore_tags(w):
         if not missing:
             print(f"tags of '{w['name']}' are back ({how})")
             return
-    print(f"tags of '{w['name']}' could not be added back: {' '.join(missing)}")
+    lost = f"tags of '{w['name']}' could not be added back: {' '.join(missing)}"
+    print(lost)
+    notify(lost)
 
 
 def write_note(w):
-    """Returns 'ok' or what went wrong. A note that can't be put back stays in PENDING_DIR."""
+    """Returns 'ok' or what went wrong. A note that can't be put back stays in PENDING_DIR.
+    Notes can't replace a note's content in one step, so the old content is saved before the note is cleared."""
+    save_version(w["name"], *w["source"])
     file = path(PENDING_DIR, re.sub(r"\W+", "_", w["id"]) + ".json")
     save_json(file, w)
     status = clear_note(w["id"], w["expected"], w["head"])
@@ -575,6 +606,7 @@ def write_note(w):
     if not wrong:
         os.remove(file)
         return "ok"
+    save_current(w)
     clear_note(w["id"], None, w["old_head"])
     again = refill(w, w["old_blocks"], w["old_want"])
     if not again:
@@ -599,6 +631,7 @@ def recover():
             continue
         empty = not any(l["kind"] == "table" or nm.txt(l).strip() for l in nm.parse_html(body)[1:])
         if empty:
+            save_current(w)
             clear_note(w["id"], None, w["old_head"])
         wrong = refill(w, w["old_blocks"], w["old_want"]) if empty else \
             "" if not differs(w, w["want"]) or not differs(w, w["old_want"]) else "its content is neither the old nor the new one"

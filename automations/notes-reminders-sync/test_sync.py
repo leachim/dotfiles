@@ -349,6 +349,64 @@ class WriteTest(unittest.TestCase):
         self.assertFalse(nrs.recover())
         self.assertEqual((self.n["bridge"][0], len(self.pending())), ("typed since", 1))
 
+    def versions(self):
+        d = nrs.path(nrs.VERSIONS_DIR)
+        out = []
+        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            with open(os.path.join(d, name), encoding="utf-8") as f:
+                out.append(f.read())
+        return out
+
+    def test_the_previous_version_is_saved_before_the_note_is_cleared(self):
+        self.use("ok")
+        html_before, clear, seen = self.n["body"], nrs.clear_note, []
+        nrs.clear_note = lambda *a: seen.append(self.versions()) or clear(*a)
+        nrs.write_note(self.w)
+        self.assertEqual(len(seen[0]), 1)
+        self.assertIn(self.before, seen[0][0])
+        self.assertIn(html_before, seen[0][0])
+
+    def test_nothing_is_cleared_when_the_version_cannot_be_saved(self):
+        self.use()
+        with open(nrs.path(nrs.VERSIONS_DIR), "w"):
+            pass                                        # a file where the folder belongs
+        with self.assertRaises(OSError):
+            nrs.write_note(self.w)
+        self.assertEqual(self.n["bridge"][0], self.before)
+
+    def test_what_a_rollback_replaces_is_saved_too(self):
+        self.use("garble", "ok")
+        nrs.write_note(self.w)
+        self.assertEqual(len(self.versions()), 2)
+
+    def test_old_versions_are_deleted_only_after_the_limit(self):
+        self.assertGreaterEqual(nrs.KEEP_DAYS, 7)
+        os.makedirs(nrs.path(nrs.VERSIONS_DIR))
+        for name, days in (("recent", nrs.KEEP_DAYS - 1), ("old", nrs.KEEP_DAYS + 1)):
+            file = nrs.path(nrs.VERSIONS_DIR, name + ".txt")
+            with open(file, "w") as f:
+                f.write(name)
+            then = datetime.now().timestamp() - days * 86400
+            os.utime(file, (then, then))
+        self.use("ok")
+        nrs.write_note(self.w)
+        left = self.versions()
+        self.assertIn("recent", left)
+        self.assertNotIn("old", left)
+
+    def test_a_tag_that_comes_back_without_its_name_is_reported(self):
+        self.use()
+        self.n["body"] = "<h1>a</h1>\n<div>x</div>\n<div><br></div>"
+        self.n["bridge"] = ("x\n#…", "")
+        sent, tag, notify = [], nrs.ns.tag, nrs.notify
+        nrs.ns.tag, nrs.notify = lambda *a, **k: None, sent.append
+        try:
+            nrs.restore_tags({"id": "a", "name": "a", "tags": ["#todo"]})
+        finally:
+            nrs.ns.tag, nrs.notify = tag, notify
+        self.assertEqual(len(sent), 1)
+        self.assertIn("#todo", sent[0])
+
 
 class MarkdownTest(unittest.TestCase):
     def md(self, html_body, body, md=""):
@@ -470,6 +528,25 @@ class MarkdownTest(unittest.TestCase):
                 self.md(html_body, body, md)
         with self.assertRaisesRegex(nm.Unsupported, "Shift-Return"):    # a tag elsewhere is no such link
             self.md("<div>x <br> y</div>\n<div>a<br>b</div>", "x #one y\na\nb", "x #one\ufffc y  \na  \nb  ")
+
+    def test_text_that_only_the_export_shows_is_never_dropped(self):
+        li = "<ul>\n<li><br></li>\n<li>b</li>\n</ul>"
+        for html_body, body, md in (
+                ("<div><br></div>\n<div>b</div>", "\nb", "Agenda\ufffc  \nb  "),
+                ("<div>b</div>\n<div><br></div>", "b\n", "b  \nAgenda\ufffc  "),
+                (li, "\t◦\t\n\t◦\tb", "- [ ] Agenda\ufffc  \n- [ ] b  ")):
+            with self.subTest(md), self.assertRaisesRegex(nm.Unsupported, "Agenda"):
+                self.md(html_body, body, md)
+        with self.assertRaisesRegex(nm.Unsupported, "no readable text"):
+            self.md(li, "\t◦\t\n\t◦\tb", "- [ ] \ufffc  \n- [ ] b  ")
+        # Tags, typed or real, and dividers are no lost text.
+        self.assertEqual(self.md("<div>x #one y <br></div>", "x #one y #two", "x #one y #two\ufffc  ")[1], ["#two"])
+        self.assertEqual(self.md("<div>a</div>\n<div><hr/></div>\n<div>b</div>", "a\n\nb", "a  \n\n---\n\ufffc  \nb  ")[1], [])
+
+    def test_a_tag_without_its_name_is_refused(self):
+        for body, md in (("x\n#…", "x\n#…\ufffc"), ("x\n#…", ""), ("x\n", "x\n#…\ufffc")):
+            with self.subTest(body=body, md=md), self.assertRaisesRegex(nm.Unsupported, "a tag without its name"):
+                self.md("<div>x</div>\n<div><br></div>", body, md)
 
     def test_what_does_not_fit_together_is_refused(self):
         with self.assertRaises(nm.Unsupported):

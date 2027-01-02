@@ -192,6 +192,19 @@ def note_link(lines, md):
     for line in md.split("\n"):
         text = MD_LEAD.sub("", MD_TAG.sub("", line))
         if "\ufffc" in text and quote_key(text) and quote_key(text) not in known: return norm(text).strip(" *~=")
+def complete(lines, md):
+    """The lines, if they have everything the Markdown shows. Notes can leave the text of a tag or link out of both the
+    HTML and the body; its line then looks empty, and writing it would lose the text."""
+    if any("#" in f and ("…" in t or not re.search(r"\w", t)) for l in lines for t, f, _ in l["runs"]):
+        raise Unsupported("a tag without its name: delete it in the note and type it again")
+    key = lambda t: quote_key(MD_TAG.sub("", t))
+    known = {key(row_text(r)) for l in lines if l["kind"] == "table" for r in l["rows"]} | {key(txt(l)) for l in lines if l["kind"] != "table"}
+    for line in md.split("\n"):
+        if "\ufffc" not in line: continue
+        text = MD_LEAD.sub("", line)
+        if key(text) and key(text) not in known: raise Unsupported(f"text differs: {norm(text)!r} is only in the export")
+        if text != line and text.strip(" *~=") == "\ufffc": raise Unsupported("a tag or link with no readable text in a list")
+    return lines
 def with_hidden(lines, hidden, html):
     """The lines, plus one with the tags that stand alone and that the body doesn't show."""
     known, seen = {t for l in lines for t, f, _ in l["runs"] if "#" in f}, decode(re.sub(r"<[^>]+>", "\n", html))
@@ -227,7 +240,7 @@ def read(html, body, md):
         if not end: need = 0
         if need < len(b): continue
         # The body's last lines are missing if they show nothing: rules and empty table rows. align() checks the rest.
-        try: return first, with_hidden(align(lines[first:first + end], b + [""] * (need - len(b)), quotes, hidden), hidden, html)
+        try: return first, complete(with_hidden(align(lines[first:first + end], b + [""] * (need - len(b)), quotes, hidden), hidden, html), md)
         except Unsupported as e: error = error or e
     link = note_link(lines, md)
     if link: raise Unsupported(f"a link to another note in '{link}': give the link a name other than the note's title")
